@@ -72,7 +72,19 @@ const normalizeDirectMember = (
   const source =
     asObject(member);
 
+  const rawType = toText(source.membership_type, "");
+  const loginIdUpper = toText(source.login_id).toUpperCase();
+  let cleanType = "Civilian Member";
+  if (/commercial/i.test(rawType) || loginIdUpper.startsWith("COM")) {
+    cleanType = "Commercial Member";
+  } else if (/professional/i.test(rawType) || loginIdUpper.startsWith("PRO")) {
+    cleanType = "Professional Member";
+  } else if (rawType) {
+    cleanType = rawType;
+  }
+
   return {
+    ...source,
     name: toText(
       source.name,
       toText(
@@ -85,11 +97,23 @@ const normalizeDirectMember = (
       source.login_id
     ),
 
-    membership_type:
-      toText(
-        source.membership_type,
-        "Civilian"
-      ),
+    email: toText(
+      source.email
+    ),
+
+    phone: toText(
+      source.phone
+    ),
+
+    membership_type: cleanType,
+
+    direct_members_count: toNumber(
+      source.direct_members_count ?? source.direct_count ?? 0
+    ),
+
+    indirect_members_count: toNumber(
+      source.indirect_members_count ?? source.indirect_count ?? 0
+    ),
 
     paid:
       source.paid === true ||
