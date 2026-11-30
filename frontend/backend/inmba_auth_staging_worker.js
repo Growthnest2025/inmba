@@ -3120,12 +3120,43 @@ async function getProfessionalKycRecord(memberId, db) {
     bank_account_number: member.account_number || profKycRow?.account_number || civKycRow?.bank_account_number || parsedKycData.account_number || "",
     ifsc: ext.ifsc || profKycRow?.ifsc_code || civKycRow?.ifsc_code || parsedKycData.ifsc || parsedKycData.ifsc_code || "",
     ifsc_code: ext.ifsc || profKycRow?.ifsc_code || civKycRow?.ifsc_code || parsedKycData.ifsc || parsedKycData.ifsc_code || "",
-    branch: ext2.branch || profKycRow?.branch || civKycRow?.bank_branch_name || parsedKycData.branch || "",
-    bank_branch_name: ext2.branch || profKycRow?.branch || civKycRow?.bank_branch_name || parsedKycData.branch || "",
+    branch: parsedKycData.bank_branch_name || parsedKycData.bank_branch || ext2.branch || profKycRow?.branch || civKycRow?.bank_branch_name || "",
+    bank_branch_name: parsedKycData.bank_branch_name || parsedKycData.bank_branch || ext2.branch || profKycRow?.branch || civKycRow?.bank_branch_name || "",
+    nominee_aadhar: parsedKycData.nominee_aadhaar || parsedKycData.nominee_aadhar || ext.nomini_aadhar || profKycRow?.nominee_aadhar || "",
     skills: member.skills || profKycRow?.skills || civKycRow?.skills || parsedKycData.skills || "",
     bio: member.bio || member.profile_bio || ext.professional_bio || profKycRow?.bio || civKycRow?.bio || parsedKycData.bio || parsedKycData.professional_bio || "",
     professional_bio: ext.professional_bio || member.profile_bio || member.bio || profKycRow?.bio || civKycRow?.bio || parsedKycData.professional_bio || parsedKycData.bio || "",
     selectedPlan: parsedKycData.selectedPlan || ext.subscription_year || ext.amount || member.selected_plan || "299",
+    // Section C - Professional credentials
+    professional_license_number: parsedKycData.professional_license_number || profKycRow?.professional_license_number || "",
+    professional_license_document: parsedKycData.professional_license_document || profKycRow?.professional_license_document || "",
+    council_board_name: parsedKycData.council_board_name || profKycRow?.council_board_name || "",
+    council_registration_number: parsedKycData.council_registration_number || profKycRow?.council_registration_number || "",
+    council_registration_document: parsedKycData.council_registration_document || profKycRow?.council_registration_document || "",
+    professional_indemnity_insurance: parsedKycData.professional_indemnity_insurance || profKycRow?.professional_indemnity_insurance || "",
+    firm_pan_number: parsedKycData.firm_pan_number || profKycRow?.firm_pan_number || "",
+    firm_pan_document: parsedKycData.firm_pan_document || profKycRow?.firm_pan_document || "",
+    professional_gst_number: parsedKycData.professional_gst_number || profKycRow?.professional_gst_number || "",
+    gst_document: parsedKycData.gst_document || profKycRow?.gst_document || "",
+    // Section E - Achievements
+    awards_recognitions: parsedKycData.awards_recognitions || member.awards_recognitions || "",
+    publications: parsedKycData.publications || member.publications || "",
+    professional_certifications: parsedKycData.professional_certifications || member.professional_certifications || "",
+    key_milestones: parsedKycData.key_milestones || member.key_milestones || "",
+    media_mentions: parsedKycData.media_mentions || member.media_mentions || "",
+    reference_letters: parsedKycData.reference_letters || member.reference_letters || "",
+    // Section G - Interest, Skills & Bio
+    interest_categories: parsedKycData.interest_categories || member.interest_categories || "",
+    hobbies: parsedKycData.hobbies || member.hobbies || "",
+    preferred_industry: parsedKycData.preferred_industry || member.preferred_industry || "",
+    cover_photo: parsedKycData.cover_photo || member.cover_photo || "",
+    gallery_photos: parsedKycData.gallery_photos || member.gallery_photos || "",
+    intro_video: parsedKycData.intro_video || member.intro_video || "",
+    portfolio_url: parsedKycData.portfolio_url || member.portfolio_url || "",
+    // Section H - Financial
+    upi_id: parsedKycData.upi_id || member.upi_id || ext.upi_id || "",
+    // nominee_aadhaar alias (handle both spellings - override earlier values)
+    nominee_aadhaar: parsedKycData.nominee_aadhaar || parsedKycData.nominee_aadhar || ext.nomini_aadhar || "",
   };
 
   // Add section completion indicators for admin generic kyc renderer
