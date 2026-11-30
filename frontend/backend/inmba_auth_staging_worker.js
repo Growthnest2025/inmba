@@ -640,6 +640,7 @@ async function parseRequestBody(request) {
 }
 
 async function handleRegistration(request, db, cors) {
+  try {
   const input = await parseRequestBody(request);
   const path = new URL(request.url).pathname;
 
@@ -884,20 +885,17 @@ async function handleRegistration(request, db, cors) {
     INSERT INTO kyc_members (
       login_id, first_name, last_name, father_name, dob, email, phone,
       pincode, gender, marital_status, nationality, occupation, education,
-      nomini_relation, emergency_relationship,
       membership_type, referred_by, referral_id, aadhar, pan_number, token, password,
       payment_status, created_at, is_deleted
     ) VALUES (
       ?, ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?, ?,
-      ?, ?,
       ?, ?, ?, ?, ?, ?, ?,
       'pending', ?, 0
     )
   `).bind(
     loginId, firstName, lastName || null, fatherName || null, dob || null, email || null, phone,
     pincode || null, gender || null, maritalStatus || null, nationality || "Indian", occupation || null, education || null,
-    nominiRelation || null, nominiRelation || null,
     membershipType, canonicalReferredBy || null, referralId, aadhar || null, pan || null, memberToken, passwordHash,
     nowIso
   ).run();
@@ -1058,6 +1056,15 @@ async function handleRegistration(request, db, cors) {
     ...cors,
     "Set-Cookie": sessionCookie(memberToken, 30 * 24 * 60 * 60),
   });
+  } catch (regError) {
+    console.error("Registration error:", regError);
+    return json({
+      success: false,
+      statusCode: 500,
+      error: regError?.message || "Registration failed",
+      message: regError?.message || "Registration failed. Please check your details and try again.",
+    }, 500, cors);
+  }
 }
 
 /* =========================================================
