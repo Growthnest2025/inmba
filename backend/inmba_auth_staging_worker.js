@@ -1104,18 +1104,32 @@ const CIVILIAN_FILE_FIELDS = [
   "intro_video",
 ];
 
+const CIVILIAN_KYC_VALID_COLUMNS = new Set([
+  "id", "member_id", "selected_plan", "plan_selected_at", "full_legal_name", "father_spouse_name", "dob", "gender", "marital_status",
+  "nationality", "aadhaar_number", "aadhaar_front", "aadhaar_back", "pan_number", "pan_card_scan", "passport_number", "voter_id",
+  "driving_license", "blood_group", "primary_mobile", "secondary_mobile", "primary_email", "whatsapp_number", "current_address",
+  "permanent_address", "address_proof", "district", "state", "pincode", "city", "google_map_location", "account_holder_name",
+  "bank_name", "bank_account_number", "ifsc_code", "bank_branch_name", "bank_proof", "upi_id", "gst_number", "income_tax_slab",
+  "nominee_name", "nominee_relationship", "nominee_id", "nominee_dob", "nominee_aadhaar", "highest_qualification",
+  "school_college_name", "degree_year", "education_certificate", "additional_certifications", "language_skills",
+  "awards_recognitions", "publications", "professional_certifications", "key_milestones", "media_mentions", "testimonials",
+  "achievement_certificate", "bio", "interest_categories", "skills", "hobbies", "preferred_industry", "profile_photo",
+  "cover_photo", "gallery_photos", "intro_video", "facebook_url", "instagram_url", "linkedin_url", "youtube_url",
+  "website_portfolio", "preferred_payout_cycle", "sponsor_referral_id", "network_level_rank", "team_size", "royalty_slab_category",
+  "emergency_contact_name", "emergency_contact_number", "emergency_relationship", "nominee_aadhaar_id", "status", "section_a_completed",
+  "section_b_completed", "section_c_completed", "section_d_completed", "section_e_completed", "section_f_completed",
+  "section_g_completed", "section_h_completed"
+]);
+
 const CIVILIAN_SECTION_FIELDS = {
   A: [
     "full_legal_name",
     "father_spouse_name",
-    "father_name",
     "dob",
-    "date_of_birth",
     "gender",
     "marital_status",
     "nationality",
     "aadhaar_number",
-    "aadhar",
     "aadhaar_front",
     "aadhaar_back",
     "pan_number",
@@ -1127,16 +1141,13 @@ const CIVILIAN_SECTION_FIELDS = {
   ],
   B: [
     "primary_mobile",
-    "phone",
     "secondary_mobile",
-    "contact_number",
     "primary_email",
-    "email",
     "whatsapp_number",
     "current_address",
-    "address",
     "permanent_address",
     "address_proof",
+    "city",
     "district",
     "state",
     "pincode",
@@ -1146,32 +1157,22 @@ const CIVILIAN_SECTION_FIELDS = {
     "account_holder_name",
     "bank_name",
     "bank_account_number",
-    "account_number",
     "ifsc_code",
-    "ifsc",
     "bank_branch_name",
-    "bank_branch",
-    "branch",
     "bank_proof",
     "upi_id",
     "gst_number",
     "income_tax_slab",
     "nominee_name",
-    "nomini_name",
     "nominee_relationship",
-    "nomini_relationship",
     "nominee_id",
+    "nominee_dob",
+    "nominee_aadhaar",
   ],
   D: [
     "highest_qualification",
-    "educational_qualification",
-    "education",
     "school_college_name",
-    "school_name",
-    "ug_college",
-    "institution_name",
     "degree_year",
-    "ug_year",
     "education_certificate",
     "additional_certifications",
     "language_skills",
@@ -1192,9 +1193,7 @@ const CIVILIAN_SECTION_FIELDS = {
     "hobbies",
     "preferred_industry",
     "profile_photo",
-    "profile_pic",
     "cover_photo",
-    "banner",
     "gallery_photos",
     "intro_video",
     "facebook_url",
@@ -1202,24 +1201,18 @@ const CIVILIAN_SECTION_FIELDS = {
     "linkedin_url",
     "youtube_url",
     "website_portfolio",
-    "social_instagram",
-    "social_linkedin",
-    "social_facebook",
-    "social_youtube",
-    "social_link",
   ],
   G: [
+    "preferred_payout_cycle",
     "sponsor_referral_id",
     "network_level_rank",
     "team_size",
     "royalty_slab_category",
-    "preferred_payout_cycle",
   ],
   H: [
     "emergency_contact_name",
     "emergency_contact_number",
     "emergency_relationship",
-    "relationship",
   ],
 };
 
@@ -1497,7 +1490,7 @@ async function handleSaveCivilianSection(request, db, cors, section) {
   const bindings = [];
 
   for (const field of allowed) {
-    if (Object.prototype.hasOwnProperty.call(input, field) && input[field] !== undefined) {
+    if (CIVILIAN_KYC_VALID_COLUMNS.has(field) && Object.prototype.hasOwnProperty.call(input, field) && input[field] !== undefined) {
       updates.push(`"${field}" = ?`);
       const rawVal = input[field];
       const safeVal = Array.isArray(rawVal)
