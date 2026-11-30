@@ -96,6 +96,9 @@ api.interceptors.request.use(
         const loginId =
           (typeof sessionStorage !== "undefined" && (
             sessionStorage.getItem("inmba_member_login_id") ||
+            sessionStorage.getItem("civilian_login_id") ||
+            sessionStorage.getItem("inmba_civilian_login_id") ||
+            sessionStorage.getItem("last_registered_login_id") ||
             sessionStorage.getItem("inmba_professional_login_id") ||
             sessionStorage.getItem("professional_login_id") ||
             sessionStorage.getItem("commercial_login_id") ||
@@ -105,6 +108,9 @@ api.interceptors.request.use(
           )) ||
           (typeof localStorage !== "undefined" && (
             localStorage.getItem("inmba_member_login_id") ||
+            localStorage.getItem("civilian_login_id") ||
+            localStorage.getItem("inmba_civilian_login_id") ||
+            localStorage.getItem("last_registered_login_id") ||
             localStorage.getItem("inmba_professional_login_id") ||
             localStorage.getItem("professional_login_id") ||
             localStorage.getItem("commercial_login_id") ||

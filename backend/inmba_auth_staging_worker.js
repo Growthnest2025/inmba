@@ -1918,16 +1918,7 @@ async function getCommercialKycRecord(memberId, loginId, db) {
 
   row = row || {};
 
-  try {
-    await db.prepare(`
-      CREATE TABLE IF NOT EXISTS commercial_kyc_progress (
-        member_id INTEGER PRIMARY KEY,
-        completed_sections TEXT,
-        completed_count INTEGER DEFAULT 0,
-        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-      )
-    `).run();
-  } catch {}
+
 
   let completedList = [];
   try {
@@ -2685,15 +2676,6 @@ async function handleSaveCommercialSection(request, db, cors, section) {
   const normalizedSec = String(section || "").trim().toUpperCase();
   if (["A", "B", "C", "D", "E", "F", "G"].includes(normalizedSec)) {
     try {
-      await db.prepare(`
-        CREATE TABLE IF NOT EXISTS commercial_kyc_progress (
-          member_id INTEGER PRIMARY KEY,
-          completed_sections TEXT,
-          completed_count INTEGER DEFAULT 0,
-          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-        )
-      `).run();
-
       const existing = await db.prepare("SELECT completed_sections FROM commercial_kyc_progress WHERE member_id = ?").bind(member.id).first();
       let set = new Set();
       if (existing && existing.completed_sections) {
@@ -2754,15 +2736,6 @@ async function handleSubmitCommercialKyc(request, db, cors) {
 
   try {
     const all7 = ["A", "B", "C", "D", "E", "F", "G"];
-    await db.prepare(`
-      CREATE TABLE IF NOT EXISTS commercial_kyc_progress (
-        member_id INTEGER PRIMARY KEY,
-        completed_sections TEXT,
-        completed_count INTEGER DEFAULT 0,
-        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-      )
-    `).run();
-
     await db.prepare(`
       INSERT INTO commercial_kyc_progress (member_id, completed_sections, completed_count, updated_at)
       VALUES (?, ?, 7, datetime('now'))
@@ -2872,108 +2845,9 @@ async function handleGetCommercialBasicKycByMobile(request, db, cors, mobile) {
 ========================================================= */
 
 async function ensureProfessionalKycTable(db) {
-  try {
-    await db.prepare(`
-      CREATE TABLE IF NOT EXISTS professional_kyc (
-        member_id INTEGER PRIMARY KEY,
-        login_id TEXT,
-        full_legal_name TEXT,
-        father_name TEXT,
-        dob TEXT,
-        gender TEXT,
-        marital_status TEXT,
-        nationality TEXT,
-        blood_group TEXT,
-        aadhar_number TEXT,
-        pan_number TEXT,
-        address TEXT,
-        current_address TEXT,
-        permanent_address TEXT,
-        city TEXT,
-        district TEXT,
-        state TEXT,
-        pincode TEXT,
-        country TEXT,
-        occupation TEXT,
-        profession TEXT,
-        education TEXT,
-        highest_qualification TEXT,
-        institution_name TEXT,
-        degree_year TEXT,
-        skills TEXT,
-        bio TEXT,
-        nominee_name TEXT,
-        nominee_dob TEXT,
-        nominee_relationship TEXT,
-        nominee_aadhar TEXT,
-        emergency_contact_name TEXT,
-        emergency_contact_number TEXT,
-        emergency_relationship TEXT,
-        bank_name TEXT,
-        account_number TEXT,
-        ifsc_code TEXT,
-        branch TEXT,
-        kyc_data TEXT,
-        kyc_status TEXT DEFAULT 'draft',
-        submitted_at DATETIME,
-        approved_at DATETIME,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-      )
-    `).run();
-
-    const cols = [
-      "full_legal_name", "father_name", "dob", "gender", "marital_status", "nationality", "blood_group",
-      "aadhar_number", "pan_number", "address", "current_address", "permanent_address",
-      "city", "district", "state", "pincode", "country",
-      "occupation", "profession", "education", "highest_qualification", "institution_name", "degree_year",
-      "skills", "bio",
-      "nominee_name", "nominee_dob", "nominee_relationship", "nominee_aadhar",
-      "emergency_contact_name", "emergency_contact_number", "emergency_relationship",
-      "bank_name", "account_number", "ifsc_code", "branch", "kyc_data", "kyc_status", "submitted_at", "approved_at"
-    ];
-    for (const c of cols) {
-      await db.prepare(`ALTER TABLE professional_kyc ADD COLUMN ${c} TEXT`).run().catch(() => {});
-    }
-
-    const ext1Cols = [
-      "nomini_name", "nomini_dob", "nomini_relationship", "nomini_aadhar",
-      "current_address", "permanent_address", "amount", "subscription_year", "payment_method", "transaction_id", "payment_proof",
-      "professional_section_a_completed", "professional_section_b_completed",
-      "professional_section_c_completed", "professional_section_d_completed",
-      "professional_section_e_completed", "professional_section_f_completed",
-      "professional_section_g_completed", "professional_section_h_completed",
-      "professional_section_i_completed", "professional_section_j_completed",
-      "professional_privacy_consent", "professional_declaration_accepted",
-      "professional_kyc_status", "professional_kyc_current_step"
-    ];
-    for (const c of ext1Cols) {
-      await db.prepare(`ALTER TABLE kyc_members_ext_1 ADD COLUMN ${c} TEXT`).run().catch(() => {});
-    }
-
-    const kycMemCols = [
-      "father_name", "dob", "gender", "marital_status", "nationality", "blood_group",
-      "aadhar", "pan_number", "address", "city", "district", "state", "pincode", "country",
-      "occupation", "profession", "education", "highest_qualification", "institution_name", "degree_year",
-      "skills", "bio", "profile_bio", "whatsapp_number", "contact_number", "profile_pic"
-    ];
-    for (const c of kycMemCols) {
-      await db.prepare(`ALTER TABLE kyc_members ADD COLUMN ${c} TEXT`).run().catch(() => {});
-    }
-
-    const civCols = [
-      "full_legal_name", "father_spouse_name", "dob", "gender", "blood_group", "marital_status", "nationality",
-      "aadhaar_number", "pan_number", "primary_mobile", "primary_email", "whatsapp_number", "secondary_mobile",
-      "current_address", "permanent_address", "city", "district", "state", "pincode",
-      "highest_qualification", "school_college_name", "degree_year",
-      "bank_name", "bank_account_number", "ifsc_code", "bank_branch_name",
-      "emergency_contact_name", "emergency_contact_number", "emergency_relationship",
-      "nominee_name", "nominee_relationship", "nominee_dob", "nominee_aadhaar"
-    ];
-    for (const c of civCols) {
-      await db.prepare(`ALTER TABLE civilian_full_kyc ADD COLUMN ${c} TEXT`).run().catch(() => {});
-    }
-  } catch {}
+  // Production D1 tables and columns are already fully migrated.
+  // Sequential ALTER TABLE statements in serverless workers cause heavy locks and 20s timeouts.
+  return;
 }
 
 async function getProfessionalKycRecord(memberId, db) {
@@ -3117,8 +2991,8 @@ async function getProfessionalKycRecord(memberId, db) {
     nomini_relation: ext.nomini_relationship || profKycRow?.nominee_relationship || civKycRow?.nominee_relationship || member.nomini_relation || parsedKycData.nomini_relation || parsedKycData.nominee_relationship || "",
     nomini_relationship: ext.nomini_relationship || profKycRow?.nominee_relationship || civKycRow?.nominee_relationship || member.nomini_relation || parsedKycData.nomini_relation || parsedKycData.nominee_relationship || "",
     nominee_relationship: ext.nomini_relationship || profKycRow?.nominee_relationship || civKycRow?.nominee_relationship || member.nomini_relation || parsedKycData.nomini_relation || parsedKycData.nominee_relationship || "",
-    nomini_aadhar: ext.nomini_aadhar || profKycRow?.nominee_aadhar || civKycRow?.nominee_aadhar || parsedKycData.nomini_aadhar || parsedKycData.nominee_aadhar || "",
-    nominee_aadhar: ext.nomini_aadhar || profKycRow?.nominee_aadhar || civKycRow?.nominee_aadhar || parsedKycData.nomini_aadhar || parsedKycData.nominee_aadhar || "",
+    nomini_aadhar: parsedKycData.nominee_aadhaar || parsedKycData.nomini_aadhar || parsedKycData.nominee_aadhar || ext.nomini_aadhar || profKycRow?.nominee_aadhar || civKycRow?.nominee_aadhar || "",
+    nominee_aadhar: parsedKycData.nominee_aadhaar || parsedKycData.nomini_aadhar || parsedKycData.nominee_aadhar || ext.nomini_aadhar || profKycRow?.nominee_aadhar || civKycRow?.nominee_aadhar || "",
     emergency_contact_name: ext2.emergency_contact_name || profKycRow?.emergency_contact_name || civKycRow?.emergency_contact_name || parsedKycData.emergency_contact_name || "",
     emergency_contact_number: ext2.emergency_contact_number || profKycRow?.emergency_contact_number || civKycRow?.emergency_contact_number || parsedKycData.emergency_contact_number || "",
     emergency_relationship: ext2.emergency_relationship || profKycRow?.emergency_relationship || civKycRow?.emergency_relationship || parsedKycData.emergency_relationship || "",
@@ -3129,7 +3003,6 @@ async function getProfessionalKycRecord(memberId, db) {
     ifsc_code: ext.ifsc || profKycRow?.ifsc_code || civKycRow?.ifsc_code || parsedKycData.ifsc || parsedKycData.ifsc_code || "",
     branch: parsedKycData.bank_branch_name || parsedKycData.bank_branch || ext2.branch || profKycRow?.branch || civKycRow?.bank_branch_name || "",
     bank_branch_name: parsedKycData.bank_branch_name || parsedKycData.bank_branch || ext2.branch || profKycRow?.branch || civKycRow?.bank_branch_name || "",
-    nominee_aadhar: parsedKycData.nominee_aadhaar || parsedKycData.nominee_aadhar || ext.nomini_aadhar || profKycRow?.nominee_aadhar || "",
     skills: member.skills || profKycRow?.skills || civKycRow?.skills || parsedKycData.skills || "",
     bio: member.bio || member.profile_bio || ext.professional_bio || profKycRow?.bio || civKycRow?.bio || parsedKycData.bio || parsedKycData.professional_bio || "",
     professional_bio: ext.professional_bio || member.profile_bio || member.bio || profKycRow?.bio || civKycRow?.bio || parsedKycData.professional_bio || parsedKycData.bio || "",
@@ -3605,15 +3478,6 @@ async function handleSaveProfessionalSection(request, db, cors, section) {
       await db.prepare(`UPDATE kyc_members_ext_2 SET ${ext2Updates.join(", ")} WHERE member_id = ?`).bind(...ext2Vals).run().catch(() => {});
     }
 
-    await db.prepare(`
-      CREATE TABLE IF NOT EXISTS professional_kyc_progress (
-        member_id INTEGER PRIMARY KEY,
-        completed_sections TEXT,
-        completed_count INTEGER DEFAULT 0,
-        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-      )
-    `).run();
-
     const existing = await db.prepare("SELECT completed_sections FROM professional_kyc_progress WHERE member_id = ?").bind(member.id).first();
     let set = new Set();
     if (existing && existing.completed_sections) {
@@ -3662,15 +3526,6 @@ async function handleSubmitProfessionalKyc(request, db, cors) {
 
   try {
     const all10 = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
-    await db.prepare(`
-      CREATE TABLE IF NOT EXISTS professional_kyc_progress (
-        member_id INTEGER PRIMARY KEY,
-        completed_sections TEXT,
-        completed_count INTEGER DEFAULT 0,
-        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-      )
-    `).run();
-
     await db.prepare(`
       INSERT INTO professional_kyc_progress (member_id, completed_sections, completed_count, updated_at)
       VALUES (?, ?, 10, datetime('now'))
