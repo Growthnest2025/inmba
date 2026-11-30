@@ -61,7 +61,7 @@ const api = axios.create({
 
   withCredentials: true,
 
-  timeout: 20000,
+  timeout: 60000,
 
   headers: {
     Accept:

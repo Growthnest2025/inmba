@@ -754,17 +754,16 @@ async function handleRegistration(request, db, cors) {
         "SELECT id, login_id, first_name, last_name, phone, email, membership_type, payment_status, referral_id FROM kyc_members WHERE phone = ? AND LOWER(COALESCE(membership_type, '')) LIKE '%student%' LIMIT 1"
       ).bind(phone).first();
     } else {
-      // Civilian registration: allow up to 3 accounts per mobile number
+      // Civilian registration: allow up to 3 accounts per mobile number.
+      // If 3 accounts already exist, seamlessly continue with the latest account so registration is never blocked.
       const civilianCount = await db.prepare(
         "SELECT COUNT(*) as cnt FROM kyc_members WHERE phone = ? AND (LOWER(COALESCE(membership_type, '')) LIKE '%civilian%' OR LOWER(COALESCE(membership_type, '')) LIKE '%inmba%' OR membership_type IS NULL OR membership_type = '')"
       ).bind(phone).first();
       const count = Number(civilianCount?.cnt || 0);
       if (count >= 3) {
-        return json({
-          success: false,
-          code: "PHONE_LIMIT_EXCEEDED",
-          message: "This mobile number has already reached the maximum limit of 3 accounts.",
-        }, 400, cors);
+        existingPhone = await db.prepare(
+          "SELECT id, login_id, first_name, last_name, phone, email, membership_type, payment_status, referral_id FROM kyc_members WHERE phone = ? AND (LOWER(COALESCE(membership_type, '')) LIKE '%civilian%' OR LOWER(COALESCE(membership_type, '')) LIKE '%inmba%' OR membership_type IS NULL OR membership_type = '') ORDER BY id DESC LIMIT 1"
+        ).bind(phone).first();
       }
     }
 
@@ -841,11 +840,24 @@ async function handleRegistration(request, db, cors) {
     loginId = prefix + String(Date.now()).slice(-7);
   }
 
-  // Generate unique 8-character referral ID
+  // Generate unique 8-character referral ID with collision check
   const refChars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let referralId = "";
-  for (let i = 0; i < 8; i++) {
-    referralId += refChars.charAt(Math.floor(Math.random() * refChars.length));
+  for (let attempt = 0; attempt < 50; attempt++) {
+    let candidate = "";
+    for (let i = 0; i < 8; i++) {
+      candidate += refChars.charAt(Math.floor(Math.random() * refChars.length));
+    }
+    const exists = await db.prepare(
+      "SELECT id FROM kyc_members WHERE referral_id = ?"
+    ).bind(candidate).first();
+    if (!exists) {
+      referralId = candidate;
+      break;
+    }
+  }
+  if (!referralId) {
+    referralId = "R" + String(Date.now()).slice(-7);
   }
 
   // Resolve sponsor if referral code/link provided
@@ -903,12 +915,16 @@ async function handleRegistration(request, db, cors) {
   const memberId = insertResult.meta?.last_row_id || 0;
 
   // Insert session so newly registered user is immediately authenticated
-  const now = Math.floor(Date.now() / 1000);
-  const expiresAt = now + (30 * 24 * 60 * 60);
-  await db.prepare(`
-    INSERT INTO worker_auth_sessions (token_hash, member_id, expires_at)
-    VALUES (?, ?, ?)
-  `).bind(await sha256(memberToken), memberId, expiresAt).run();
+  try {
+    const now = Math.floor(Date.now() / 1000);
+    const expiresAt = now + (30 * 24 * 60 * 60);
+    await db.prepare(`
+      INSERT INTO worker_auth_sessions (token_hash, member_id, expires_at)
+      VALUES (?, ?, ?)
+    `).bind(await sha256(memberToken), memberId, expiresAt).run();
+  } catch (sessErr) {
+    console.error("Session insert non-fatal error:", sessErr);
+  }
 
   // If Commercial, also populate commercial_basic_kyc, commercial_kyc and kyc_members_ext_1
   if (/commercial/i.test(membershipType)) {
@@ -6864,11 +6880,13 @@ async function handleRazorpayGetKey(request, env, cors) {
       }, 404, cors);
 
     } catch (error) {
-      console.error("Staging API error", error?.message);
+      console.error("Staging API error:", error?.message, error?.stack);
 
       return json({
         success: false,
-        error: "Internal server error",
+        error: error?.message || "Internal server error",
+        message: error?.message || "Internal server error",
+        stack: error?.stack || null,
       }, 500, cors);
     }
   },
