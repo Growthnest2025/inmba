@@ -454,14 +454,15 @@ export default function MembershipType() {
       if (typeof window !== "undefined") {
         try {
           sessionStorage.setItem("inmba_referral_code", fromUrl);
-          localStorage.setItem("inmba_referral_code", fromUrl);
+          localStorage.removeItem("inmba_referral_code");
         } catch {}
       }
       return fromUrl;
     }
     if (typeof window !== "undefined") {
       try {
-        const stored = sessionStorage.getItem("inmba_referral_code") || localStorage.getItem("inmba_referral_code");
+        localStorage.removeItem("inmba_referral_code");
+        const stored = sessionStorage.getItem("inmba_referral_code");
         return sanitizeReferral(stored);
       } catch {}
     }

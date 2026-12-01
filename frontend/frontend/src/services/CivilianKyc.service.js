@@ -218,12 +218,23 @@ const buildFormData = (
           value
         )
       ) {
-        formData.append(
-          key,
-          JSON.stringify(
-            value
-          )
+        const hasFiles = value.some(
+          (item) => typeof File !== "undefined" && item instanceof File
         );
+        if (hasFiles) {
+          value.forEach((item) => {
+            if (typeof File !== "undefined" && item instanceof File) {
+              formData.append(key, item);
+            }
+          });
+        } else {
+          formData.append(
+            key,
+            JSON.stringify(
+              value
+            )
+          );
+        }
 
         return;
       }

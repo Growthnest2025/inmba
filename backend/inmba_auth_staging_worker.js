@@ -4,6 +4,17 @@ import bcrypt from "bcryptjs";
 const COOKIE_NAME = "inmba_staging_session";
 const SESSION_SECONDS = 8 * 60 * 60;
 
+function nonEmptyValues(obj) {
+  const out = {};
+  if (!obj || typeof obj !== "object") return out;
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined && v !== null && String(v).trim() !== "") {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
     status,
@@ -617,7 +628,15 @@ async function parseRequestBody(request) {
           if (buffer && buffer.byteLength > 0) {
             const base64 = arrayBufferToBase64(buffer);
             const mime = value.type || "image/jpeg";
-            result[key] = `data:${mime};base64,${base64}`;
+            const dataUrl = `data:${mime};base64,${base64}`;
+            if (key === "gallery_photos") {
+              if (!Array.isArray(result[key])) {
+                result[key] = result[key] ? [result[key]] : [];
+              }
+              result[key].push(dataUrl);
+            } else {
+              result[key] = dataUrl;
+            }
             result[key + "_name"] = value.name || "";
           } else {
             result[key] = value.name || "";
@@ -690,6 +709,8 @@ async function handleRegistration(request, db, cors) {
   const pan = String(input.pan || input.pan_number || "").trim().toUpperCase();
   const firmRegistrationType = String(input.firm_registration_type || input.firmRegistrationType || "").trim();
   const password = String(input.password || input.pin || "");
+  const rawProfilePic = String(input.profile_pic || input.profile_photo || input.photo || "").trim();
+  const profilePic = rawProfilePic.startsWith("data:") || rawProfilePic.startsWith("http") || rawProfilePic.startsWith("/") ? rawProfilePic : "";
 
   if (!firstName || !phone || !password) {
     return json({
@@ -897,18 +918,18 @@ async function handleRegistration(request, db, cors) {
     INSERT INTO kyc_members (
       login_id, first_name, last_name, father_name, dob, email, phone,
       pincode, gender, marital_status, nationality, occupation, education,
-      membership_type, referred_by, referral_id, aadhar, pan_number, token, password,
+      membership_type, referred_by, referral_id, aadhar, pan_number, profile_pic, token, password,
       payment_status, created_at, is_deleted
     ) VALUES (
       ?, ?, ?, ?, ?, ?, ?,
       ?, ?, ?, ?, ?, ?,
-      ?, ?, ?, ?, ?, ?, ?,
+      ?, ?, ?, ?, ?, ?, ?, ?,
       'pending', ?, 0
     )
   `).bind(
     loginId, firstName, lastName || null, fatherName || null, dob || null, email || null, phone,
     pincode || null, gender || null, maritalStatus || null, nationality || "Indian", occupation || null, education || null,
-    membershipType, canonicalReferredBy || null, referralId, aadhar || null, pan || null, memberToken, passwordHash,
+    membershipType, canonicalReferredBy || null, referralId, aadhar || null, pan || null, profilePic || null, memberToken, passwordHash,
     nowIso
   ).run();
 
@@ -1021,6 +1042,17 @@ async function handleRegistration(request, db, cors) {
     } catch (e) {
       console.error("Error inserting kyc_members_ext_1 for civilian:", e);
     }
+
+    if (profilePic) {
+      try {
+        await db.prepare(`
+          INSERT INTO civilian_full_kyc (member_id, full_legal_name, profile_photo, created_at, updated_at)
+          VALUES (?, ?, ?, datetime('now'), datetime('now'))
+          ON CONFLICT(member_id) DO UPDATE SET
+            profile_photo = COALESCE(NULLIF(excluded.profile_photo, ''), civilian_full_kyc.profile_photo)
+        `).bind(memberId, rawFullName || firstName, profilePic).run();
+      } catch (e) {}
+    }
   }
 
   const member = {
@@ -1033,6 +1065,7 @@ async function handleRegistration(request, db, cors) {
     membership_type: membershipType,
     payment_status: "pending",
     referral_id: referralId,
+    profile_pic: profilePic || "",
   };
 
   const responseData = {
@@ -1541,12 +1574,14 @@ async function handleSaveCivilianSection(request, db, cors, section) {
       primary_email: "email",
       whatsapp_number: "whatsapp_number",
       current_address: "address",
+      city: "city",
       district: "district",
       state: "state",
       pincode: "pincode",
       highest_qualification: "education",
       school_college_name: "school_name",
       degree_year: "ug_year",
+      account_holder_name: "account_holder",
       bank_name: "bank_name",
       bank_account_number: "account_number",
       bio: "bio",
@@ -3696,8 +3731,6 @@ async function handleGetCivilianProfile(request, db, cors) {
   }
 
   const fullKyc = await getCivilianFullKycRecord(member.id, db);
-  const profRecord = await getProfessionalKycRecord(member.id, db);
-  const pv = profRecord?.values || {};
 
   const ext = (await db.prepare(`
     SELECT payment_method, transaction_id, subscription_year, amount, payment_proof
@@ -3709,15 +3742,14 @@ async function handleGetCivilianProfile(request, db, cors) {
     SELECT * FROM kyc_members WHERE id = ?
   `).bind(member.id).first()) || member;
 
-  const activePhoto = fullMember.profile_pic || fullKyc?.files?.profile_photo || pv?.profile_pic || "";
+  const activePhoto = fullMember.profile_pic || fullKyc?.files?.profile_photo || "";
   const networkSummary = await getMemberNetworkSummary(db, fullMember);
 
   const profile = {
     ...fullMember,
+    ...ext,
     ...fullKyc.values,
     ...fullKyc.files,
-    ...(pv || {}),
-    ...ext,
     ...networkSummary,
     id: member.id,
     login_id: member.login_id,
@@ -3794,6 +3826,18 @@ async function handleGetCivilianProfile(request, db, cors) {
     emergency_contact_name: fullMember.emergency_contact_name || fullKyc?.values?.emergency_contact_name || "",
     emergency_contact_number: fullMember.emergency_contact_number || fullKyc?.values?.emergency_contact_number || "",
     emergency_relationship: fullMember.emergency_relationship || fullKyc?.values?.emergency_relationship || "",
+    account_holder_name: fullKyc?.values?.account_holder_name || fullMember.account_holder || "",
+    account_holder: fullKyc?.values?.account_holder_name || fullMember.account_holder || "",
+    upi_id: fullKyc?.values?.upi_id || "",
+    gst_number: fullKyc?.values?.gst_number || "",
+    income_tax_slab: fullKyc?.values?.income_tax_slab || "",
+    income_tax_declaration: fullKyc?.values?.income_tax_slab || "",
+    bank_proof: fullKyc?.files?.bank_proof || "",
+    aadhaar_front: fullKyc?.files?.aadhaar_front || "",
+    aadhaar_back: fullKyc?.files?.aadhaar_back || "",
+    pan_card_scan: fullKyc?.files?.pan_card_scan || "",
+    address_proof: fullKyc?.files?.address_proof || "",
+    nominee_id: fullKyc?.files?.nominee_id || "",
     bank_name: fullMember.bank_name || fullKyc?.values?.bank_name || "",
     bank_account_number: fullMember.bank_account_number || fullMember.account_number || fullKyc?.values?.bank_account_number || fullKyc?.values?.account_number || "",
     account_number: fullMember.bank_account_number || fullMember.account_number || fullKyc?.values?.bank_account_number || fullKyc?.values?.account_number || "",
@@ -3807,23 +3851,18 @@ async function handleGetCivilianProfile(request, db, cors) {
     banner: fullKyc?.files?.cover_photo || fullKyc?.values?.cover_photo || fullMember.cover_photo || "",
     occupation: fullMember.occupation || fullKyc?.values?.occupation || "",
     profession: fullMember.profession || fullKyc?.values?.profession || "",
-    bio: fullMember.bio || fullKyc?.values?.bio || "",
+    bio: fullKyc?.values?.bio || fullMember.bio || "",
     profile_pic: activePhoto,
     profile_photo: activePhoto,
     profile_photo_url: activePhoto,
     profile_image_url: activePhoto,
     photo_url: activePhoto,
-    membership_type: ((p) => {
-      const clean = String(p || "").replace(/[^0-9]/g, "");
-      if (clean === "299" || clean === "300") return "INMBA Network Member";
-      if (clean === "2999" || clean === "1500") return "INMBA Network Royalty Member";
-      return "INMBA Member";
-    })(fullKyc.selectedPlan || ext.amount || "299"),
+    membership_type: fullMember.membership_type || "Civilian Member",
     membership_title: ((p) => {
       const clean = String(p || "").replace(/[^0-9]/g, "");
       if (clean === "299" || clean === "300") return "INMBA Network Member";
       if (clean === "2999" || clean === "1500") return "INMBA Network Royalty Member";
-      return "INMBA Member";
+      return "Civilian Member";
     })(fullKyc.selectedPlan || ext.amount || "299"),
     payment_status: member.payment_status || "pending",
     selected_plan: fullKyc.selectedPlan || ext.amount || "299",
@@ -5473,18 +5512,19 @@ async function handleGetAdminUser(request, db, cors, id) {
     payment_status: member.payment_status || commPayment?.payment_status || "pending",
     subscription_year: ext.subscription_year || "2026",
     payment_proof: ext.payment_proof || "",
-    account_holder: ext.account_holder || fullName,
+    account_holder: civilianKyc?.account_holder_name || ext.account_holder || member.account_holder || fullName,
     bank_name: ext.bank_name || civilianKyc?.bank_name || "",
-    account_number: ext.account_number || civilianKyc?.account_number || "",
+    account_number: ext.account_number || civilianKyc?.bank_account_number || civilianKyc?.account_number || "",
     ifsc: ext.ifsc || civilianKyc?.ifsc_code || "",
     paid_at: hasPayment ? (commPayment?.created_at || member.updated_at || member.created_at) : null,
   };
 
+  const isProfMemberType = /professional/i.test(member.membership_type || "") || String(member.login_id || "").toUpperCase().startsWith("PRO");
   const rawMember = {
     ...member,
-    ...ext,
-    ...(civRecord.values || {}),
-    ...(profRecord.values || {}),
+    ...nonEmptyValues(ext),
+    ...(isProfMemberType ? nonEmptyValues(civRecord.values) : nonEmptyValues(profRecord.values)),
+    ...(isProfMemberType ? nonEmptyValues(profRecord.values) : nonEmptyValues(civRecord.values)),
     id: member.id,
     login_id: member.login_id,
     first_name: fn,
@@ -6034,13 +6074,14 @@ export default {
           SELECT * FROM kyc_members WHERE id = ?
         `).bind(member.id).first()) || member;
 
+        const isProfMe = /professional/i.test(fullMember.membership_type || "") || String(fullMember.login_id || "").toUpperCase().startsWith("PRO");
         const combinedMember = {
           ...safeMember(fullMember),
           ...fullMember,
-          ...(civRecord.values || {}),
-          ...(civRecord.files || {}),
-          ...(profRecord.values || {}),
-          ...(profRecord.files || {}),
+          ...(isProfMe ? nonEmptyValues(civRecord.values) : nonEmptyValues(profRecord.values)),
+          ...(isProfMe ? nonEmptyValues(civRecord.files) : nonEmptyValues(profRecord.files)),
+          ...(isProfMe ? nonEmptyValues(profRecord.values) : nonEmptyValues(civRecord.values)),
+          ...(isProfMe ? nonEmptyValues(profRecord.files) : nonEmptyValues(civRecord.files)),
           school_college_name: profRecord.values?.institution_name || profRecord.values?.school_college_name || civRecord.values?.school_college_name || civRecord.values?.school_name || fullMember.school_college_name || fullMember.school_name || fullMember.ug_college || fullMember.pg_college || fullMember.institution_name || "",
           school_name: profRecord.values?.institution_name || profRecord.values?.school_college_name || civRecord.values?.school_name || civRecord.values?.school_college_name || fullMember.school_name || fullMember.school_college_name || "",
           dob: profRecord.values?.dob || civRecord.values?.dob || civRecord.values?.date_of_birth || fullMember.dob || fullMember.date_of_birth || "",

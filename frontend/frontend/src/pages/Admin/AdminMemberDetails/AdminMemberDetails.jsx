@@ -1068,9 +1068,7 @@ export default function AdminMemberDetails() {
 
   const isProfessionalMember =
     membershipTypeText.includes("professional") ||
-    loginIdClean.startsWith("PRO") ||
-    membershipTypeText.includes("network member") ||
-    membershipTypeText.includes("network royalty member");
+    loginIdClean.startsWith("PRO");
 
   const isCommercialMember =
     membershipTypeText.includes("commercial") ||
@@ -1086,61 +1084,87 @@ export default function AdminMemberDetails() {
   const m = member || {};
   const pd = paymentDetails || {};
 
+  const mergeNonEmpty = (...sources) => {
+    const out = {};
+    for (const src of sources) {
+      if (!src || typeof src !== "object") continue;
+      for (const [k, v] of Object.entries(src)) {
+        if (v !== undefined && v !== null && String(v).trim() !== "") {
+          out[k] = v;
+        }
+      }
+    }
+    return out;
+  };
+
+  const orderedSources = isCommercialMember
+    ? [m, pv, cv, comv]
+    : isProfessionalMember
+      ? [m, comv, cv, pv]
+      : [m, comv, pv, cv];
+
   const unifiedKyc = {
-    ...m,
-    ...comv,
-    ...cv,
-    ...pv,
-    full_legal_name: pv.full_legal_name || cv.full_legal_name || memberName,
+    ...mergeNonEmpty(...orderedSources),
+    full_legal_name: (isProfessionalMember ? pv.full_legal_name : cv.full_legal_name) || cv.full_legal_name || pv.full_legal_name || memberName,
     father_name: pv.father_name || pv.father_spouse_name || cv.father_spouse_name || m.father_name || m.father_spouse_name,
-    father_spouse_name: pv.father_spouse_name || pv.father_name || cv.father_spouse_name || m.father_spouse_name || m.father_name,
-    dob: pv.dob || pv.date_of_birth || cv.dob || cv.date_of_birth || m.dob || m.date_of_birth,
-    gender: pv.gender || cv.gender || m.gender,
-    marital_status: pv.marital_status || cv.marital_status || m.marital_status,
-    nationality: pv.nationality || cv.nationality || m.nationality || "Indian",
-    aadhar_number: pv.aadhar_number || pv.aadhar || cv.aadhaar_number || m.aadhar || m.entity_aadhar_number,
-    pan_number: pv.pan_number || pv.pan || cv.pan_number || m.pan_number,
-    passport_number: pv.passport_number || cv.passport_number || m.passport_number,
-    voter_id: pv.voter_id || cv.voter_id || m.voter_id,
-    driving_license: pv.driving_license || cv.driving_license || m.driving_license,
-    blood_group: pv.blood_group || cv.blood_group || m.blood_group,
-    primary_mobile: pv.primary_mobile || m.phone || pv.phone,
-    secondary_mobile: pv.secondary_mobile || pv.contact_number || m.contact_number,
-    primary_email: pv.primary_email || m.email || pv.email,
-    whatsapp_number: pv.whatsapp_number || pv.whatsapp || m.whatsapp_number,
-    current_address: pv.current_address || pv.address || cv.current_address || m.address || m.current_address,
-    permanent_address: pv.permanent_address || cv.permanent_address || m.permanent_address,
-    city: pv.city || cv.city || m.city || m.entity_city,
-    district: pv.district || cv.district || m.district || m.entity_district,
-    state: pv.state || cv.state || m.state || m.entity_state,
-    pincode: pv.pincode || cv.pincode || m.pincode || m.entity_pincode,
-    occupation: pv.occupation || pv.profession || cv.occupation || m.occupation,
-    highest_qualification: pv.highest_qualification || pv.education || cv.highest_qualification || m.highest_qualification || m.education,
-    school_college_name: pv.institution_name || pv.school_college_name || cv.school_college_name || m.school_college_name || m.ug_college,
-    degree_year: pv.degree_year || cv.degree_year || m.degree_year,
-    specialization_major: pv.specialization_major || cv.specialization_major || m.specialization_major,
-    skills: pv.skills || cv.skills || m.skills,
-    bio: pv.bio || pv.professional_bio || cv.bio || m.bio,
-    nominee_name: pv.nominee_name || pv.nomini_name || cv.nominee_name || m.nominee_name || m.nomini_name,
-    nominee_dob: pv.nominee_dob || pv.nomini_dob || cv.nominee_dob || m.nominee_dob || m.nomini_dob,
-    nominee_relationship: pv.nominee_relationship || pv.nomini_relationship || pv.nomini_relation || cv.nominee_relationship || m.nominee_relationship || m.relationship,
-    nominee_aadhar: pv.nominee_aadhar || pv.nomini_aadhar || cv.nominee_aadhaar || m.nominee_aadhar || m.nomini_aadhar,
-    account_holder: pv.account_holder || cv.account_holder || pd.account_holder || m.account_holder || memberName,
-    bank_name: pv.bank_name || cv.bank_name || pd.bank_name || m.bank_name,
-    account_number: pv.account_number || pv.bank_account_number || cv.bank_account_number || pd.account_number || m.account_number,
-    ifsc_code: pv.ifsc_code || pv.ifsc || cv.ifsc_code || pd.ifsc || m.ifsc,
-    bank_branch_name: pv.branch || pv.bank_branch_name || cv.bank_branch_name || m.branch_name || m.branch,
-    emergency_contact_name: pv.emergency_contact_name || cv.emergency_contact_name || m.emergency_contact_name,
-    emergency_contact_number: pv.emergency_contact_number || cv.emergency_contact_number || m.emergency_contact_number,
-    emergency_relationship: pv.emergency_relationship || cv.emergency_relationship || m.emergency_relationship,
-    selected_plan: pv.selectedPlan || pv.selected_plan || cv.selected_plan || pd.amount || m.amount || (isProfessionalMember ? "299" : "—"),
-    status: pv.kyc_status || cv.status || m.payment_status || "draft",
-    linkedin_url: pv.linkedin_url || pv.social_linkedin || cv.linkedin_url || cv.social_linkedin || m.social_linkedin || m.linkedin,
-    instagram_url: pv.instagram_url || pv.social_instagram || cv.instagram_url || cv.social_instagram || m.social_instagram || m.instagram,
-    facebook_url: pv.facebook_url || pv.social_facebook || cv.facebook_url || cv.social_facebook || m.social_facebook || m.facebook,
-    twitter_url: pv.twitter_url || pv.social_twitter || cv.twitter_url || cv.social_twitter || m.social_twitter || m.twitter,
-    youtube_url: pv.youtube_url || pv.social_youtube || cv.youtube_url || cv.social_youtube || m.social_youtube || m.youtube,
-    website_portfolio: pv.website_portfolio || pv.website || pv.portfolio_url || cv.website_portfolio || cv.social_website || m.social_website || m.website,
+    father_spouse_name: cv.father_spouse_name || pv.father_spouse_name || pv.father_name || m.father_spouse_name || m.father_name,
+    dob: cv.dob || pv.dob || pv.date_of_birth || cv.date_of_birth || m.dob || m.date_of_birth,
+    gender: cv.gender || pv.gender || m.gender,
+    marital_status: cv.marital_status || pv.marital_status || m.marital_status,
+    nationality: cv.nationality || pv.nationality || m.nationality || "Indian",
+    aadhar_number: cv.aadhaar_number || pv.aadhar_number || pv.aadhar || m.aadhar || m.entity_aadhar_number,
+    pan_number: cv.pan_number || pv.pan_number || pv.pan || m.pan_number,
+    passport_number: cv.passport_number || pv.passport_number || m.passport_number,
+    voter_id: cv.voter_id || pv.voter_id || m.voter_id,
+    driving_license: cv.driving_license || pv.driving_license || m.driving_license,
+    blood_group: cv.blood_group || pv.blood_group || m.blood_group,
+    primary_mobile: cv.primary_mobile || pv.primary_mobile || m.phone || pv.phone,
+    secondary_mobile: cv.secondary_mobile || pv.secondary_mobile || pv.contact_number || m.contact_number,
+    primary_email: cv.primary_email || pv.primary_email || m.email || pv.email,
+    whatsapp_number: cv.whatsapp_number || pv.whatsapp_number || pv.whatsapp || m.whatsapp_number,
+    current_address: cv.current_address || pv.current_address || pv.address || m.address || m.current_address,
+    permanent_address: cv.permanent_address || pv.permanent_address || m.permanent_address,
+    city: cv.city || pv.city || m.city || m.entity_city,
+    district: cv.district || pv.district || m.district || m.entity_district,
+    state: cv.state || pv.state || m.state || m.entity_state,
+    pincode: cv.pincode || pv.pincode || m.pincode || m.entity_pincode,
+    occupation: cv.preferred_industry || pv.occupation || pv.profession || cv.occupation || m.occupation,
+    highest_qualification: cv.highest_qualification || pv.highest_qualification || pv.education || m.highest_qualification || m.education,
+    school_college_name: cv.school_college_name || pv.institution_name || pv.school_college_name || m.school_college_name || m.ug_college,
+    degree_year: cv.degree_year || pv.degree_year || m.degree_year,
+    specialization_major: cv.specialization_major || pv.specialization_major || m.specialization_major,
+    skills: cv.skills || pv.skills || m.skills,
+    bio: cv.bio || pv.bio || pv.professional_bio || m.bio,
+    nominee_name: cv.nominee_name || pv.nominee_name || pv.nomini_name || m.nominee_name || m.nomini_name,
+    nominee_dob: cv.nominee_dob || pv.nominee_dob || pv.nomini_dob || m.nominee_dob || m.nomini_dob,
+    nominee_relationship: cv.nominee_relationship || pv.nominee_relationship || pv.nomini_relationship || pv.nomini_relation || m.nominee_relationship || m.relationship,
+    nominee_aadhar: cv.nominee_aadhaar || pv.nominee_aadhar || pv.nomini_aadhar || m.nominee_aadhar || m.nomini_aadhar,
+    account_holder: cv.account_holder_name || pv.account_holder || cv.account_holder || pd.account_holder || m.account_holder || memberName,
+    account_holder_name: cv.account_holder_name || pv.account_holder || cv.account_holder || pd.account_holder || m.account_holder || memberName,
+    bank_name: cv.bank_name || pv.bank_name || pd.bank_name || m.bank_name,
+    account_number: cv.bank_account_number || pv.account_number || pv.bank_account_number || pd.account_number || m.account_number,
+    ifsc_code: cv.ifsc_code || pv.ifsc_code || pv.ifsc || pd.ifsc || m.ifsc,
+    bank_branch_name: cv.bank_branch_name || pv.branch || pv.bank_branch_name || m.branch_name || m.branch,
+    upi_id: cv.upi_id || pv.upi_id || m.upi_id,
+    gst_number: cv.gst_number || pv.gst_number || pv.professional_gst_number || m.gst_number,
+    income_tax_slab: cv.income_tax_slab || pv.income_tax_declaration || m.income_tax_slab,
+    awards_recognitions: cv.awards_recognitions || pv.awards_recognitions,
+    publications: cv.publications || pv.publications,
+    professional_certifications: cv.professional_certifications || pv.professional_certifications,
+    key_milestones: cv.key_milestones || pv.key_milestones,
+    media_mentions: cv.media_mentions || pv.media_mentions,
+    testimonials: cv.testimonials || pv.reference_letters,
+    emergency_contact_name: cv.emergency_contact_name || pv.emergency_contact_name || m.emergency_contact_name,
+    emergency_contact_number: cv.emergency_contact_number || pv.emergency_contact_number || m.emergency_contact_number,
+    emergency_relationship: cv.emergency_relationship || pv.emergency_relationship || m.emergency_relationship,
+    selected_plan: cv.selected_plan || pv.selectedPlan || pv.selected_plan || pd.amount || m.amount || (isProfessionalMember ? "299" : "—"),
+    status: (isProfessionalMember ? pv.kyc_status : cv.status) || cv.status || pv.kyc_status || m.payment_status || "draft",
+    linkedin_url: cv.linkedin_url || pv.linkedin_url || pv.social_linkedin || cv.social_linkedin || m.social_linkedin || m.linkedin,
+    instagram_url: cv.instagram_url || pv.instagram_url || pv.social_instagram || cv.social_instagram || m.social_instagram || m.instagram,
+    facebook_url: cv.facebook_url || pv.facebook_url || pv.social_facebook || cv.social_facebook || m.social_facebook || m.facebook,
+    twitter_url: cv.twitter_url || pv.twitter_url || pv.social_twitter || cv.social_twitter || m.social_twitter || m.twitter,
+    youtube_url: cv.youtube_url || pv.youtube_url || pv.social_youtube || cv.social_youtube || m.social_youtube || m.youtube,
+    website_portfolio: cv.website_portfolio || pv.website_portfolio || pv.website || pv.portfolio_url || cv.social_website || m.social_website || m.website,
   };
 
   /* =======================================================
@@ -2462,34 +2486,38 @@ export default function AdminMemberDetails() {
               title="Government & Private KYC Documents"
             >
               {[
-                { label: "Aadhaar Front", key: "aadhaar_front" },
-                { label: "Aadhaar Back", key: "aadhaar_back" },
-                { label: "PAN Card Document", key: "pan_card_document" },
-                { label: "Address Proof", key: "address_proof" },
-                { label: "Professional License", key: "professional_license_document" },
-                { label: "Council Registration", key: "council_registration_document" },
-                { label: "Resume / CV", key: "resume_cv" },
-                { label: "Nominee ID Document", key: "nomini_id_document" },
-                { label: "Passport Document", key: "passport_document" },
-                { label: "Driving License Document", key: "driving_license_document" },
-                { label: "Bank Passbook / Cheque", key: "bank_passbook_cheque" },
-                { label: "Cover Photo", key: "cover_photo" },
-                { label: "Gallery Photo", key: "gallery_photo" },
+                { label: "Aadhaar Front", keys: ["aadhaar_front", "aadhar_front"] },
+                { label: "Aadhaar Back", keys: ["aadhaar_back", "aadhar_back"] },
+                { label: "PAN Card Document", keys: ["pan_card_scan", "pan_card_document", "pan_front"] },
+                { label: "Address Proof", keys: ["address_proof"] },
+                { label: "Education Certificate", keys: ["education_certificate"] },
+                { label: "Achievement Certificate", keys: ["achievement_certificate"] },
+                { label: "Professional License", keys: ["professional_license_document"] },
+                { label: "Council Registration", keys: ["council_registration_document"] },
+                { label: "Resume / CV", keys: ["resume_cv"] },
+                { label: "Nominee ID Document", keys: ["nominee_id", "nomini_id_document"] },
+                { label: "Passport Document", keys: ["passport_document"] },
+                { label: "Driving License Document", keys: ["driving_license_document"] },
+                { label: "Bank Passbook / Cheque", keys: ["bank_proof", "bank_passbook_cheque"] },
+                { label: "Cover Photo", keys: ["cover_photo"] },
+                { label: "Gallery Photo", keys: ["gallery_photo", "gallery_photos"] },
               ].map((doc) => {
-                const val = unifiedKyc[doc.key] || pv[doc.key] || cv[doc.key];
+                const val = doc.keys.map(k => unifiedKyc[k] || cv[k] || pv[k]).find(v => v && String(v).trim() && String(v).trim() !== "[{}]");
                 if (!val) return null;
-                const isImg = /\.(jpg|jpeg|png|webp|gif)$/i.test(String(val));
+                const valStr = String(val);
+                const isImg = /\.(jpg|jpeg|png|webp|gif)$/i.test(valStr) || valStr.startsWith("data:image/");
+                const key = doc.keys[0];
                 return isImg ? (
                   <ImageDocument
-                    key={doc.key}
+                    key={key}
                     label={doc.label}
-                    src={buildAssetUrl(val)}
+                    src={buildAssetUrl(valStr)}
                   />
                 ) : (
                   <DocumentLink
-                    key={doc.key}
+                    key={key}
                     label={doc.label}
-                    value={val}
+                    value={valStr}
                   />
                 );
               })}

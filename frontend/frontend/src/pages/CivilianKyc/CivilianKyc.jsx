@@ -658,6 +658,16 @@ function FileField({
 
   description = "",
 }) {
+  const inputRef = React.useRef(null);
+
+  React.useEffect(() => {
+    if (!selected || (Array.isArray(selected) && selected.length === 0)) {
+      if (inputRef.current) {
+        inputRef.current.value = "";
+      }
+    }
+  }, [selected, name]);
+
   const selectedLabel =
     Array.isArray(
       selected
@@ -676,7 +686,7 @@ function FileField({
         "";
 
   return (
-    <div className="civilian-kyc-file-field">
+    <div key={name} className="civilian-kyc-file-field">
       <div className="civilian-kyc-label-row">
         <label>
           {label}
@@ -684,6 +694,8 @@ function FileField({
       </div>
 
       <input
+        key={name}
+        ref={inputRef}
         type="file"
         accept={
           accept

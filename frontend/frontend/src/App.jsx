@@ -20,11 +20,17 @@ function ReferralTracker() {
     try {
       const params = new URLSearchParams(location.search);
       const ref = params.get("ref") || params.get("referral");
-      if (ref && typeof window !== "undefined") {
-        const cleanRef = sanitizeReferralCode(ref);
-        if (cleanRef) {
-          sessionStorage.setItem("inmba_referral_code", cleanRef);
-          localStorage.setItem("inmba_referral_code", cleanRef);
+      if (typeof window !== "undefined") {
+        // Clear any legacy localStorage referral code so direct site visits don't carry old referrals
+        try {
+          localStorage.removeItem("inmba_referral_code");
+        } catch {}
+
+        if (ref) {
+          const cleanRef = sanitizeReferralCode(ref);
+          if (cleanRef) {
+            sessionStorage.setItem("inmba_referral_code", cleanRef);
+          }
         }
       }
     } catch {}

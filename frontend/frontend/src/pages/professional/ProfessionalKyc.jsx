@@ -5421,8 +5421,9 @@ function KycUpload({
           )}
         </div>
       ) : (
-        <label className="professional-kyc-upload-box">
+        <label key={name} className="professional-kyc-upload-box">
           <input
+            key={name}
             type="file"
             name={
               name

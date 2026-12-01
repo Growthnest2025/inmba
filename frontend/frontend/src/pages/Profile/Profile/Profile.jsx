@@ -449,6 +449,11 @@ const isProfessionalMembership = (
 ) => {
   const cleanId = String(loginId || "").trim().toUpperCase();
   if (cleanId.startsWith("PRO")) return true;
+  if (cleanId && !cleanId.startsWith("PRO")) {
+    // Numeric Civilian IDs or COM Commercial IDs are never Professional
+    const type = normalizeMembershipType(value);
+    if (!type.includes("professional")) return false;
+  }
 
   const type =
     normalizeMembershipType(
@@ -459,14 +464,10 @@ const isProfessionalMembership = (
     "professional",
     "professional member",
     "professional membership",
-    "inmba network member",
-    "inmba network royalty member",
-    "network member",
   ].includes(
     type
   ) ||
-  type.includes("professional") ||
-  type.includes("network");
+  type.includes("professional");
 };
 
 /* =========================================================
@@ -2186,7 +2187,8 @@ export default function Profile() {
                   icon="fas fa-user"
                   label="Account Holder"
                   value={
-                    member.account_holder
+                    member.account_holder ||
+                    member.account_holder_name
                   }
                 />
 
@@ -2202,7 +2204,8 @@ export default function Profile() {
                   icon="fas fa-credit-card"
                   label="Account Number"
                   value={
-                    member.account_number
+                    member.account_number ||
+                    member.bank_account_number
                   }
                 />
 
@@ -2240,10 +2243,12 @@ export default function Profile() {
                   }
                 />
 
-                <ProfileDocumentRow
-                  label="Income Tax Declaration"
+                <ProfileInfoRow
+                  icon="fas fa-file-invoice"
+                  label="Income Tax Declaration / Slab"
                   value={
-                    member.income_tax_declaration
+                    member.income_tax_declaration ||
+                    member.income_tax_slab
                   }
                 />
 
@@ -2734,12 +2739,62 @@ export default function Profile() {
                 }
               />
 
+              <ProfileDocumentRow
+                icon="fas fa-id-card"
+                label="Aadhaar Front"
+                value={
+                  member.aadhaar_front ??
+                  member.aadhar_front
+                }
+              />
+
+              <ProfileDocumentRow
+                icon="fas fa-id-card"
+                label="Aadhaar Back"
+                value={
+                  member.aadhaar_back ??
+                  member.aadhar_back
+                }
+              />
+
               <ProfileInfoRow
                 icon="fas fa-credit-card"
                 label="PAN Number"
                 value={
                   member.pan_number ??
                   member.pan
+                }
+              />
+
+              <ProfileDocumentRow
+                label="PAN Card Scan"
+                value={
+                  member.pan_card_scan ??
+                  member.pan_front
+                }
+              />
+
+              <ProfileInfoRow
+                icon="fas fa-passport"
+                label="Passport Number"
+                value={
+                  member.passport_number
+                }
+              />
+
+              <ProfileInfoRow
+                icon="fas fa-id-badge"
+                label="Voter ID"
+                value={
+                  member.voter_id
+                }
+              />
+
+              <ProfileInfoRow
+                icon="fas fa-car"
+                label="Driving License"
+                value={
+                  member.driving_license
                 }
               />
             </ProfileCard>
@@ -2753,14 +2808,16 @@ export default function Profile() {
                 icon="fas fa-envelope"
                 label="Email"
                 value={
+                  member.primary_email ??
                   member.email
                 }
               />
 
               <ProfileInfoRow
                 icon="fas fa-phone"
-                label="Phone"
+                label="Primary Mobile"
                 value={
+                  member.primary_mobile ??
                   member.phone
                 }
               />
@@ -2775,8 +2832,9 @@ export default function Profile() {
 
               <ProfileInfoRow
                 icon="fas fa-mobile-screen"
-                label="Contact Number"
+                label="Secondary Mobile"
                 value={
+                  member.secondary_mobile ??
                   member.contact_number
                 }
               />
@@ -2812,6 +2870,13 @@ export default function Profile() {
                 }
               />
 
+              <ProfileDocumentRow
+                label="Address Proof"
+                value={
+                  member.address_proof
+                }
+              />
+
               <ProfileInfoRow
                 icon="fas fa-map"
                 label="District"
@@ -2840,6 +2905,14 @@ export default function Profile() {
               />
 
               <ProfileInfoRow
+                icon="fas fa-map-pin"
+                label="Google Map Location"
+                value={
+                  member.google_map_location
+                }
+              />
+
+              <ProfileInfoRow
                 icon="fas fa-earth-asia"
                 label="Country"
                 value={
@@ -2851,19 +2924,18 @@ export default function Profile() {
             </ProfileCard>
 
             <ProfileCard
-              icon="fas fa-briefcase"
-              title="Professional & Education"
-              subtitle="Your education and career details"
+              icon="fas fa-graduation-cap"
+              title="Education & Qualification"
+              subtitle="Your education and qualification details"
             >
               <ProfileInfoRow
                 icon="fas fa-briefcase"
-                label="Occupation"
+                label="Preferred Industry / Occupation"
                 value={
+                  member.preferred_industry ??
                   member.occupation ??
                   member.profession ??
-                  member.category ??
-                  member.business_category ??
-                  member.professional_title
+                  member.category
                 }
               />
 
@@ -2881,8 +2953,8 @@ export default function Profile() {
                 icon="fas fa-school"
                 label="School / College / Institution"
                 value={
-                  member.institution_name ??
                   member.school_college_name ??
+                  member.institution_name ??
                   member.ug_college ??
                   member.pg_college ??
                   member.school_name
@@ -2890,19 +2962,105 @@ export default function Profile() {
               />
 
               <ProfileInfoRow
-                icon="fas fa-award"
-                label="Certifications & Achievements"
+                icon="fas fa-calendar"
+                label="Degree / Certificate Year"
                 value={
-                  member.certifications_achievements ??
-                  member.additional_certifications
+                  member.degree_year ??
+                  member.ug_year
+                }
+              />
+
+              <ProfileDocumentRow
+                label="Education Certificate"
+                value={
+                  member.education_certificate
+                }
+              />
+
+              <ProfileInfoRow
+                icon="fas fa-award"
+                label="Additional Certifications"
+                value={
+                  member.additional_certifications ??
+                  member.certifications_achievements
+                }
+              />
+
+              <ProfileListRow
+                icon="fas fa-language"
+                label="Language Skills"
+                value={
+                  member.language_skills
+                }
+              />
+            </ProfileCard>
+
+            <ProfileCard
+              icon="fas fa-trophy"
+              title="Achievements & Certifications"
+              subtitle="Awards, publications, milestones and testimonials"
+            >
+              <ProfileListRow
+                icon="fas fa-trophy"
+                label="Awards & Recognitions"
+                value={
+                  member.awards_recognitions
+                }
+              />
+
+              <ProfileListRow
+                icon="fas fa-book"
+                label="Publications"
+                value={
+                  member.publications
+                }
+              />
+
+              <ProfileListRow
+                icon="fas fa-certificate"
+                label="Professional Certifications"
+                value={
+                  member.professional_certifications
+                }
+              />
+
+              <ProfileListRow
+                icon="fas fa-flag-checkered"
+                label="Key Milestones"
+                value={
+                  member.key_milestones
+                }
+              />
+
+              <ProfileListRow
+                icon="fas fa-newspaper"
+                label="Media Mentions"
+                value={
+                  member.media_mentions
+                }
+              />
+
+              <ProfileListRow
+                icon="fas fa-comment"
+                label="Testimonials"
+                value={
+                  member.testimonials ??
+                  member.reference_letters
+                }
+              />
+
+              <ProfileDocumentRow
+                label="Achievement Certificate"
+                value={
+                  member.achievement_certificate
                 }
               />
             </ProfileCard>
 
             <ProfileCard
               icon="fas fa-shield-halved"
-              title="Membership Information"
-              subtitle="Your INMBA account status"
+              title="Membership & Network Details"
+              subtitle="Your INMBA account and royalty status"
             >
               <ProfileInfoRow
                 icon="fas fa-id-card"
@@ -2937,6 +3095,15 @@ export default function Profile() {
               />
 
               <ProfileInfoRow
+                icon="fas fa-user-check"
+                label="Sponsor / Referred By"
+                value={
+                  member.sponsor_referral_id ??
+                  member.referred_by
+                }
+              />
+
+              <ProfileInfoRow
                 icon="fas fa-users"
                 label="Direct Network"
                 value={
@@ -2951,6 +3118,40 @@ export default function Profile() {
                 value={
                   member.indirect_network ??
                   0
+                }
+              />
+
+              <ProfileInfoRow
+                icon="fas fa-people-group"
+                label="Team Size"
+                value={
+                  member.team_size ??
+                  0
+                }
+              />
+
+              <ProfileInfoRow
+                icon="fas fa-ranking-star"
+                label="Network Level / Rank"
+                value={
+                  member.network_level_rank ??
+                  member.network_level
+                }
+              />
+
+              <ProfileInfoRow
+                icon="fas fa-crown"
+                label="Royalty Slab Category"
+                value={
+                  member.royalty_slab_category
+                }
+              />
+
+              <ProfileInfoRow
+                icon="fas fa-calendar-check"
+                label="Preferred Payout Cycle"
+                value={
+                  member.preferred_payout_cycle
                 }
               />
             </ProfileCard>
@@ -2993,8 +3194,17 @@ export default function Profile() {
                 icon="fas fa-id-card"
                 label="Nominee Aadhaar"
                 value={
+                  member.nominee_aadhaar ??
                   member.nominee_aadhar ??
                   member.nomini_aadhar
+                }
+              />
+
+              <ProfileDocumentRow
+                label="Nominee ID Proof"
+                value={
+                  member.nominee_id ??
+                  member.nomini_id_document
                 }
               />
             </ProfileCard>
@@ -3004,6 +3214,15 @@ export default function Profile() {
               title="Financial & Bank Details"
               subtitle="Private bank and payout information"
             >
+              <ProfileInfoRow
+                icon="fas fa-user"
+                label="Account Holder Name"
+                value={
+                  member.account_holder_name ??
+                  member.account_holder
+                }
+              />
+
               <ProfileInfoRow
                 icon="fas fa-building-columns"
                 label="Bank Name"
@@ -3034,9 +3253,41 @@ export default function Profile() {
                 icon="fas fa-location-dot"
                 label="Bank Branch"
                 value={
-                  member.branch ||
+                  member.bank_branch_name ||
                   member.bank_branch ||
-                  member.bank_branch_name
+                  member.branch
+                }
+              />
+
+              <ProfileDocumentRow
+                label="Passbook / Cancelled Cheque"
+                value={
+                  member.bank_proof
+                }
+              />
+
+              <ProfileInfoRow
+                icon="fas fa-mobile-screen"
+                label="UPI ID"
+                value={
+                  member.upi_id
+                }
+              />
+
+              <ProfileInfoRow
+                icon="fas fa-file-invoice"
+                label="GST Number"
+                value={
+                  member.gst_number
+                }
+              />
+
+              <ProfileInfoRow
+                icon="fas fa-file-lines"
+                label="Income Tax Slab / Declaration"
+                value={
+                  member.income_tax_slab ??
+                  member.income_tax_declaration
                 }
               />
 
@@ -3046,6 +3297,44 @@ export default function Profile() {
                 value={
                   member.pan_number ??
                   member.pan
+                }
+              />
+            </ProfileCard>
+
+            <ProfileCard
+              icon="fas fa-heart"
+              title="Interests & Media"
+              subtitle="Your interests, hobbies and media uploads"
+            >
+              <ProfileListRow
+                icon="fas fa-tags"
+                label="Interest Categories"
+                value={
+                  member.interest_categories
+                }
+              />
+
+              <ProfileListRow
+                icon="fas fa-heart"
+                label="Hobbies"
+                value={
+                  member.hobbies
+                }
+              />
+
+              <ProfileDocumentRow
+                icon="fas fa-image"
+                label="Cover Photo"
+                value={
+                  member.cover_photo
+                }
+              />
+
+              <ProfileDocumentRow
+                icon="fas fa-video"
+                label="Intro Video"
+                value={
+                  member.intro_video
                 }
               />
             </ProfileCard>

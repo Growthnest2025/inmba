@@ -1117,17 +1117,6 @@ export const getOwnFullProfile =
       }
     }
 
-    if (!path.includes("civilian")) {
-      try {
-        return await getOwnProfessionalProfile({
-          signal,
-        });
-      } catch (proError) {
-        const proStatus = Number(proError?.statusCode ?? proError?.response?.status ?? 0);
-        if (proStatus === 401) throw proError;
-      }
-    }
-
     try {
       return await getOwnCivilianProfile({
         signal,

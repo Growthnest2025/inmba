@@ -82,7 +82,8 @@ export default function MembershipRegistration() {
     }
     if (typeof window !== "undefined") {
       try {
-        const stored = sessionStorage.getItem("inmba_referral_code") || localStorage.getItem("inmba_referral_code");
+        localStorage.removeItem("inmba_referral_code");
+        const stored = sessionStorage.getItem("inmba_referral_code");
         if (stored) {
           const clean = sanitizeReferral(stored);
           if (clean) return clean;
