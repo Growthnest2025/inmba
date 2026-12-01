@@ -598,13 +598,20 @@ async function handleAdminLogin(request, db, cors) {
 
 
 function arrayBufferToBase64(buffer) {
-  let binary = "";
   const bytes = new Uint8Array(buffer);
   const len = bytes.byteLength;
-  for (let i = 0; i < len; i += 8192) {
-    binary += String.fromCharCode.apply(null, bytes.subarray(i, Math.min(i + 8192, len)));
+  const chunkParts = [];
+  // 49152 bytes is a multiple of 3, so every chunk encodes to valid unpadded base64 until the final slice
+  const chunkBytes = 49152;
+  for (let i = 0; i < len; i += chunkBytes) {
+    const end = Math.min(i + chunkBytes, len);
+    let binary = "";
+    for (let j = i; j < end; j += 8192) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(j, Math.min(j + 8192, end)));
+    }
+    chunkParts.push(btoa(binary));
   }
-  return btoa(binary);
+  return chunkParts.join("");
 }
 
 async function parseRequestBody(request) {
@@ -629,7 +636,7 @@ async function parseRequestBody(request) {
             const base64 = arrayBufferToBase64(buffer);
             const mime = value.type || "image/jpeg";
             const dataUrl = `data:${mime};base64,${base64}`;
-            if (key === "gallery_photos") {
+            if (key === "gallery_photos" || result[key]) {
               if (!Array.isArray(result[key])) {
                 result[key] = result[key] ? [result[key]] : [];
               }
@@ -2713,8 +2720,8 @@ async function storeMediaDataUrl(db, memberId, fieldName, rawValue) {
   const mimeType = match[1] || "application/octet-stream";
   const base64Body = trimmed.slice(match[0].length);
 
-  // Small data URLs (< 350KB) can be kept inline in D1 column; larger ones are chunked into media_chunks
-  if (trimmed.length <= 350000) {
+  // Tiny data URLs (< 60KB) can be kept inline in D1 column; larger ones are chunked into media_chunks
+  if (trimmed.length <= 60000) {
     await db.prepare("DELETE FROM media_chunks WHERE member_id = ? AND field_name = ?").bind(memberId, fieldName).run().catch(() => {});
     return trimmed;
   }
@@ -3309,6 +3316,46 @@ async function ensureProfessionalKycTable(db) {
   return;
 }
 
+const KYC_META_STRIP_KEYS = new Set([
+  "kyc_data", "values", "valuesBySection", "sections", "data",
+  "progress", "payment", "password", "password_hash", "pin_hash",
+  "A", "B", "C", "D", "E", "F", "G", "H", "I", "J"
+]);
+
+function stripKycMetaKeys(obj) {
+  const clean = {};
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return clean;
+  for (const [k, v] of Object.entries(obj)) {
+    if (!KYC_META_STRIP_KEYS.has(k) && v !== undefined) {
+      clean[k] = v;
+    }
+  }
+  return clean;
+}
+
+async function offloadLargeMediaFields(db, memberId, obj, keyPrefix = "prof") {
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return { cleaned: obj, changed: false };
+  let changed = false;
+  const cleaned = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (typeof v === "string" && v.startsWith("data:") && v.length > 60000) {
+      cleaned[k] = await storeMediaValue(db, memberId, `${keyPrefix}_${k}`, v);
+      changed = true;
+    } else if (Array.isArray(v) && v.some(item => typeof item === "string" && item.startsWith("data:") && item.length > 60000)) {
+      const storedStr = await storeMediaValue(db, memberId, `${keyPrefix}_${k}`, v);
+      try {
+        cleaned[k] = storedStr ? JSON.parse(storedStr) : [];
+      } catch {
+        cleaned[k] = storedStr ? [storedStr] : [];
+      }
+      changed = true;
+    } else {
+      cleaned[k] = v;
+    }
+  }
+  return { cleaned, changed };
+}
+
 async function getProfessionalKycRecord(memberId, db) {
   const member = (await db.prepare("SELECT * FROM kyc_members WHERE id = ?").bind(memberId).first()) || {};
   const ext = (await db.prepare("SELECT * FROM kyc_members_ext_1 WHERE member_id = ?").bind(memberId).first()) || {};
@@ -3316,29 +3363,60 @@ async function getProfessionalKycRecord(memberId, db) {
   const civKycRow = (await db.prepare("SELECT * FROM civilian_full_kyc WHERE member_id = ?").bind(memberId).first()) || {};
 
   let profKycRow = null;
+  let rawKycData = {};
+  const sectionBuckets = {};
+  const secKeys = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
   let parsedKycData = {};
+  let migratedLargeMedia = false;
+
   try {
     profKycRow = await db.prepare("SELECT * FROM professional_kyc WHERE member_id = ? OR login_id = ?").bind(memberId, member.login_id || "").first();
     if (profKycRow && profKycRow.kyc_data) {
-      parsedKycData = typeof profKycRow.kyc_data === "string" ? JSON.parse(profKycRow.kyc_data) : (profKycRow.kyc_data || {});
+      rawKycData = typeof profKycRow.kyc_data === "string" ? JSON.parse(profKycRow.kyc_data) : (profKycRow.kyc_data || {});
     }
   } catch {}
 
-  // Unpack any nested values or section-nested values
-  if (parsedKycData && typeof parsedKycData === "object") {
-    if (parsedKycData.values && typeof parsedKycData.values === "object") {
-      parsedKycData = { ...parsedKycData.values, ...parsedKycData };
+  if (rawKycData && typeof rawKycData === "object") {
+    let flatSource = { ...rawKycData };
+    if (flatSource.values && typeof flatSource.values === "object") {
+      flatSource = { ...flatSource.values, ...flatSource };
+    } else if (typeof flatSource.values === "string") {
+      try {
+        const p = JSON.parse(flatSource.values);
+        if (p && typeof p === "object") flatSource = { ...p, ...flatSource };
+      } catch {}
     }
-    const secKeys = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
-    secKeys.forEach(s => {
-      if (parsedKycData[s] && typeof parsedKycData[s] === "object") {
-        if (parsedKycData[s].values && typeof parsedKycData[s].values === "object") {
-          parsedKycData = { ...parsedKycData[s].values, ...parsedKycData };
-        } else {
-          parsedKycData = { ...parsedKycData[s], ...parsedKycData };
+
+    for (const s of secKeys) {
+      const secObj = rawKycData[s];
+      if (secObj && typeof secObj === "object") {
+        const inner = (secObj.values && typeof secObj.values === "object") ? secObj.values : secObj;
+        const cleanSec = stripKycMetaKeys(inner);
+        const res = await offloadLargeMediaFields(db, memberId, cleanSec, "prof");
+        if (res.changed) migratedLargeMedia = true;
+        sectionBuckets[s] = res.cleaned;
+        flatSource = { ...flatSource, ...res.cleaned };
+      }
+    }
+
+    const strippedFlat = stripKycMetaKeys(flatSource);
+    const flatRes = await offloadLargeMediaFields(db, memberId, strippedFlat, "prof");
+    if (flatRes.changed) migratedLargeMedia = true;
+    parsedKycData = flatRes.cleaned;
+
+    // Persist shrunk kyc_data automatically if legacy inline media >350KB or bloated meta keys existed
+    if (migratedLargeMedia || rawKycData.values || rawKycData.kyc_data || rawKycData.valuesBySection || rawKycData.sections) {
+      const compactToSave = { ...parsedKycData };
+      for (const s of secKeys) {
+        if (sectionBuckets[s] && Object.keys(sectionBuckets[s]).length > 0) {
+          compactToSave[s] = sectionBuckets[s];
         }
       }
-    });
+      await db.prepare("UPDATE professional_kyc SET kyc_data = ?, updated_at = datetime('now') WHERE member_id = ?")
+        .bind(JSON.stringify(compactToSave), memberId)
+        .run()
+        .catch(() => {});
+    }
 
     const profAliases = {
       current_address: "address",
@@ -3397,7 +3475,7 @@ async function getProfessionalKycRecord(memberId, db) {
 
   const percentage = completedCount * 10; // Exactly 10% per section (10, 20, 30... 100)
 
-  const values = {
+  const values = stripKycMetaKeys({
     ...member,
     ...ext,
     ...ext2,
@@ -3496,7 +3574,7 @@ async function getProfessionalKycRecord(memberId, db) {
     upi_id: parsedKycData.upi_id || member.upi_id || ext.upi_id || "",
     // nominee_aadhaar alias (handle both spellings - override earlier values)
     nominee_aadhaar: parsedKycData.nominee_aadhaar || parsedKycData.nominee_aadhar || ext.nomini_aadhar || "",
-  };
+  });
 
   // Add section completion indicators for admin generic kyc renderer
   allSections.forEach(sec => {
@@ -3507,23 +3585,25 @@ async function getProfessionalKycRecord(memberId, db) {
     values.professional_declaration_accepted = "Yes";
   }
 
+  const { cleaned: compactValues } = await offloadLargeMediaFields(db, memberId, values, "prof");
+
   return {
     success: true,
     statusCode: 200,
     member: safeMember(member),
     sections,
-    values,
+    values: compactValues,
     valuesBySection: {
-      A: { ...values, ...(parsedKycData.A || {}) },
-      B: { ...values, ...(parsedKycData.B || {}) },
-      C: { ...values, ...(parsedKycData.C || {}) },
-      D: { ...values, ...(parsedKycData.D || {}) },
-      E: { ...values, ...(parsedKycData.E || {}) },
-      F: { ...values, ...(parsedKycData.F || {}) },
-      G: { ...values, ...(parsedKycData.G || {}) },
-      H: { ...values, ...(parsedKycData.H || {}) },
-      I: { ...values, ...(parsedKycData.I || {}) },
-      J: { ...values, ...(parsedKycData.J || {}) },
+      A: sectionBuckets.A || {},
+      B: sectionBuckets.B || {},
+      C: sectionBuckets.C || {},
+      D: sectionBuckets.D || {},
+      E: sectionBuckets.E || {},
+      F: sectionBuckets.F || {},
+      G: sectionBuckets.G || {},
+      H: sectionBuckets.H || {},
+      I: sectionBuckets.I || {},
+      J: sectionBuckets.J || {},
     },
     currentStep: ext.professional_kyc_current_step || "A",
     status: ext.professional_kyc_status || (completedCount >= 10 ? "completed" : "draft"),
@@ -3623,7 +3703,16 @@ async function handleSaveProfessionalSection(request, db, cors, section) {
       unpackedValues = rawInput.values;
     }
   }
-  const input = { ...rawInput, ...unpackedValues };
+  const combinedRaw = { ...unpackedValues, ...rawInput };
+  delete combinedRaw.values;
+  delete combinedRaw.valuesBySection;
+  delete combinedRaw.sections;
+  delete combinedRaw.kyc_data;
+  delete combinedRaw.data;
+  delete combinedRaw.completed;
+
+  const { cleaned: offloadedInput } = await offloadLargeMediaFields(db, member.id, stripKycMetaKeys(combinedRaw), "prof");
+  const input = offloadedInput;
   const normalizedSec = String(section || "A").trim().toUpperCase();
 
   // Duplicate Aadhaar check for professional Section A
@@ -3667,9 +3756,20 @@ async function handleSaveProfessionalSection(request, db, cors, section) {
       } catch {}
     }
 
-    currentData = { ...currentData, ...input };
-    if (!currentData[normalizedSec]) currentData[normalizedSec] = {};
-    currentData[normalizedSec] = { ...currentData[normalizedSec], ...input };
+    const prevBuckets = {};
+    for (const s of ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]) {
+      if (currentData[s] && typeof currentData[s] === "object") {
+        const innerSec = (currentData[s].values && typeof currentData[s].values === "object") ? currentData[s].values : currentData[s];
+        const cleanSecRes = await offloadLargeMediaFields(db, member.id, stripKycMetaKeys(innerSec), "prof");
+        prevBuckets[s] = cleanSecRes.cleaned;
+      }
+    }
+    const cleanFlatPrev = await offloadLargeMediaFields(db, member.id, stripKycMetaKeys(currentData), "prof");
+    currentData = { ...cleanFlatPrev.cleaned, ...input };
+    for (const s of ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]) {
+      if (prevBuckets[s]) currentData[s] = prevBuckets[s];
+    }
+    currentData[normalizedSec] = { ...(currentData[normalizedSec] || {}), ...input };
 
     const profCols = {
       full_legal_name: input.full_legal_name || input.fullname || input.name,
