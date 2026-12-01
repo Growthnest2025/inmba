@@ -2677,7 +2677,7 @@ const KYC_META_FIELDS = new Set([
   "updated_at",
 ]);
 
-const KYC_DOCUMENT_HINT = /(aadhaar|aadhar|pan.*scan|proof|certificate|license|licence|passport.*scan|photo|image|gallery|video|cheque|document|file|marksheet|bonafide|govt_id)/i;
+const KYC_DOCUMENT_HINT = /(aadhaar|aadhar|pan.*scan|proof|certificate|license|licence|passport.*scan|photo|image|gallery|logo|video|cheque|document|file|marksheet|bonafide|govt_id)/i;
 
 function humanizeKycKey(
   key
@@ -2842,12 +2842,18 @@ function GenericKycDetails({
           <div className="inmba-admin-member-document-grid">
             {documentEntries.map(
               ([key, value]) => {
-                if (
-                  Array.isArray(
-                    value
-                  )
-                ) {
-                  return value.map(
+                let parsedArr = null;
+                if (Array.isArray(value)) {
+                  parsedArr = value;
+                } else if (typeof value === "string" && value.trim().startsWith("[")) {
+                  try {
+                    const tmp = JSON.parse(value.trim());
+                    if (Array.isArray(tmp)) parsedArr = tmp;
+                  } catch {}
+                }
+
+                if (parsedArr) {
+                  return parsedArr.map(
                     (item, index) => (
                       <DocumentLink
                         key={`${key}-${index}`}
@@ -2863,17 +2869,36 @@ function GenericKycDetails({
                 if (
                   typeof value === "string" &&
                   (
-                    value.includes(
-                      "/"
-                    ) ||
-                    value.includes(
-                      "\\"
-                    ) ||
-                    /\.(jpg|jpeg|png|webp|pdf|doc|docx|mp4)$/i.test(
-                      value
-                    )
+                    value.startsWith("data:") ||
+                    value.includes("/") ||
+                    value.includes("\\") ||
+                    /\.(jpg|jpeg|png|webp|gif|pdf|doc|docx|mp4|webm|mov)$/i.test(value)
                   )
                 ) {
+                  if (value.startsWith("data:video/") || /video/i.test(key) || /\.(mp4|webm|mov)(\?|$)/i.test(value)) {
+                    return (
+                      <div key={key} className="inmba-admin-member-document-link" style={{ flexDirection: "column", alignItems: "flex-start", gap: "8px" }}>
+                        <strong>{humanizeKycKey(key)}</strong>
+                        <video
+                          controls
+                          src={buildAssetUrl(value)}
+                          style={{ width: "100%", maxWidth: "340px", maxHeight: "220px", borderRadius: "8px", background: "#000" }}
+                        />
+                        <a href={buildAssetUrl(value)} target="_blank" rel="noreferrer" style={{ fontSize: "12px" }}>
+                          Open video in new tab
+                        </a>
+                      </div>
+                    );
+                  }
+                  if (value.startsWith("data:image/") || /\.(jpg|jpeg|png|webp|gif)(\?|$)/i.test(value) || /logo/i.test(key)) {
+                    return (
+                      <ImageDocument
+                        key={key}
+                        label={humanizeKycKey(key)}
+                        src={buildAssetUrl(value)}
+                      />
+                    );
+                  }
                   return (
                     <DocumentLink
                       key={key}

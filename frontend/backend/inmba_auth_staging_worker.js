@@ -1972,6 +1972,29 @@ async function getCommercialKycRecord(memberId, loginId, db) {
     }
   } catch {}
 
+  const parseGalleryValue = (raw) => {
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw.filter(Boolean);
+    const s = String(raw).trim();
+    if (!s || s === "[{}]") return [];
+    if (s.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(s);
+        if (Array.isArray(parsed)) return parsed.filter(Boolean);
+      } catch {}
+    }
+    return s.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
+  };
+
+  const toBoolFlag = (val, fallback = false) => {
+    if (val === true || val === 1 || val === "1") return true;
+    const s = String(val ?? "").trim().toLowerCase();
+    if (s === "true" || s === "yes") return true;
+    if (s === "false" || s === "no") return false;
+    return fallback;
+  };
+
+  const galleryList = parseGalleryValue(row.gallery_photos);
   const completedSet = new Set(completedList);
   const isApprovedOrSubmitted = ["approved", "paid", "submitted", "under_review", "under-review"].includes(String(row.kyc_status || ext.commercial_kyc_status || "").toLowerCase());
 
@@ -1990,6 +2013,9 @@ async function getCommercialKycRecord(memberId, loginId, db) {
     voter_id: row.voter_id || "",
     driving_license: row.driving_license || "",
     blood_group: row.blood_group || "",
+    aadhaar_front: row.aadhaar_front || "",
+    aadhaar_back: row.aadhaar_back || "",
+    pan_card_scan: row.pan_card_scan || "",
     completed: completedSet.has("A") || (isApprovedOrSubmitted && Boolean(row.full_legal_name && row.aadhaar_number)),
   };
 
@@ -1997,15 +2023,25 @@ async function getCommercialKycRecord(memberId, loginId, db) {
     business_company_name: row.business_name || basic.business_name || ext.business_name || "",
     business_name: row.business_name || basic.business_name || ext.business_name || "",
     business_type: row.business_type || basic.business_type || ext.business_category_tags || "",
+    firm_registration_type: row.firm_registration_type || row.business_type || basic.business_type || "",
     business_registration_number: row.registration_number || "",
     registration_number: row.registration_number || "",
     company_pan_tan: row.company_pan || row.tan_number || "",
     company_pan: row.company_pan || "",
     tan_number: row.tan_number || "",
-    gst_applicable: Boolean(row.gst_number),
+    gst_applicable: toBoolFlag(row.gst_applicable, Boolean(row.gst_number)),
     gst_number: row.gst_number || "",
-    shop_establishment_license_required: false,
-    industry_license_required: false,
+    shop_establishment_license_required: toBoolFlag(row.shop_establishment_license_required, Boolean(row.shop_establishment_license)),
+    industry_license_required: toBoolFlag(row.industry_license_required, Boolean(row.industry_specific_license)),
+    gst_certificate: row.gst_certificate || "",
+    shop_establishment_license: row.shop_establishment_license || "",
+    trade_license: row.trade_license || "",
+    industry_specific_license: row.industry_specific_license || "",
+    industry_license: row.industry_specific_license || "",
+    incorporation_certificate: row.incorporation_certificate || "",
+    partnership_deed_moa_aoa: row.partnership_deed_moa_aoa || "",
+    partnership_moa_aoa: row.partnership_deed_moa_aoa || "",
+    authorized_signatory_id_proof: row.authorized_signatory_id_proof || "",
     completed: completedSet.has("B") || (isApprovedOrSubmitted && Boolean(row.business_name && row.business_type)),
   };
 
@@ -2028,14 +2064,17 @@ async function getCommercialKycRecord(memberId, loginId, db) {
     bank_branch_name: row.bank_branch || "",
     bank_branch: row.bank_branch || "",
     upi_id: row.upi_id || "",
-    gst_applicable: Boolean(row.gst_number),
+    gst_applicable: toBoolFlag(row.gst_applicable, Boolean(row.gst_number)),
     gst_number: row.gst_number || "",
     income_tax_declaration: row.income_tax_slab || "",
     income_tax_slab: row.income_tax_slab || "",
     nominee_name: row.nominee_name || "",
     nominee_relationship: row.nominee_relation || "",
     nominee_relation: row.nominee_relation || "",
-    nominee_aadhaar_id: "",
+    nominee_aadhaar_id: row.nominee_aadhaar_id || "",
+    bank_proof: row.bank_proof || "",
+    nominee_id_document: row.nominee_id_document || "",
+    nominee_id_proof: row.nominee_id_document || "",
     completed: completedSet.has("D") || (isApprovedOrSubmitted && Boolean(row.bank_account_number && row.ifsc_code)),
   };
 
@@ -2053,6 +2092,13 @@ async function getCommercialKycRecord(memberId, loginId, db) {
     business_bio: row.business_bio || "",
     social_media_links: row.social_links || "",
     social_links: row.social_links || "",
+    business_logo: row.business_logo || "",
+    gallery_photos: galleryList,
+    business_gallery: galleryList,
+    business_gallery_photos: galleryList,
+    promo_video: row.promo_video || "",
+    promotional_video: row.promo_video || "",
+    business_promo_video: row.promo_video || "",
     completed: completedSet.has("E") || (isApprovedOrSubmitted && Boolean(row.year_established || row.business_bio)),
   };
 
@@ -2085,6 +2131,42 @@ async function getCommercialKycRecord(memberId, loginId, db) {
 
   const completedCount = ["A", "B", "C", "D", "E", "F", "G"].filter(k => sections[k].completed).length;
 
+  const filesBySection = {
+    A: {
+      ...(secA.aadhaar_front ? { aadhaar_front: secA.aadhaar_front } : {}),
+      ...(secA.aadhaar_back ? { aadhaar_back: secA.aadhaar_back } : {}),
+      ...(secA.pan_card_scan ? { pan_card_scan: secA.pan_card_scan } : {}),
+    },
+    B: {
+      ...(secB.gst_certificate ? { gst_certificate: secB.gst_certificate } : {}),
+      ...(secB.shop_establishment_license ? { shop_establishment_license: secB.shop_establishment_license } : {}),
+      ...(secB.trade_license ? { trade_license: secB.trade_license } : {}),
+      ...(secB.industry_specific_license ? { industry_specific_license: secB.industry_specific_license } : {}),
+      ...(secB.incorporation_certificate ? { incorporation_certificate: secB.incorporation_certificate } : {}),
+      ...(secB.partnership_deed_moa_aoa ? { partnership_deed_moa_aoa: secB.partnership_deed_moa_aoa } : {}),
+      ...(secB.authorized_signatory_id_proof ? { authorized_signatory_id_proof: secB.authorized_signatory_id_proof } : {}),
+    },
+    C: {},
+    D: {
+      ...(secD.bank_proof ? { bank_proof: secD.bank_proof } : {}),
+      ...(secD.nominee_id_document ? { nominee_id_document: secD.nominee_id_document } : {}),
+    },
+    E: {
+      ...(secE.business_logo ? { business_logo: secE.business_logo } : {}),
+      ...(galleryList.length > 0 ? { gallery_photos: galleryList } : {}),
+      ...(secE.promo_video ? { promo_video: secE.promo_video } : {}),
+    },
+    F: {},
+    G: {},
+  };
+
+  const files = {
+    ...filesBySection.A,
+    ...filesBySection.B,
+    ...filesBySection.D,
+    ...filesBySection.E,
+  };
+
   const values = {
     ...row,
     ...secA,
@@ -2094,7 +2176,9 @@ async function getCommercialKycRecord(memberId, loginId, db) {
     ...secE,
     ...secF,
     ...secG,
-    city: basic.city || ext.business_city || "",
+    city: row.city || basic.city || ext.business_city || "",
+    district: row.district || member.district || "",
+    state: row.state || member.state || "",
   };
 
   return {
@@ -2118,8 +2202,8 @@ async function getCommercialKycRecord(memberId, loginId, db) {
       F: secF,
       G: secG,
     },
-    files: {},
-    filesBySection: {},
+    files,
+    filesBySection,
     progress: {
       completed: completedCount,
       total: 7,
@@ -2244,7 +2328,10 @@ async function handleGetCommercialDashboard(request, db, cors) {
       categoryTags: commKyc.business_category_tags || "",
       category_tags: commKyc.business_category_tags || "",
       bio: commKyc.business_bio || member.bio || "",
-      logo: member.profile_pic || "",
+      logo: commKyc.business_logo || member.profile_pic || "",
+      business_logo: commKyc.business_logo || member.profile_pic || "",
+      gallery_photos: commKyc.gallery_photos || "",
+      promo_video: commKyc.promo_video || "",
     },
     membership_plan: {
       id: paymentRow?.plan_id || "basic",
@@ -2615,6 +2702,127 @@ async function handleGetCommercialKyc(request, db, cors) {
   return json(record, 200, cors);
 }
 
+async function storeMediaDataUrl(db, memberId, fieldName, rawValue) {
+  if (!rawValue || typeof rawValue !== "string") return "";
+  const trimmed = rawValue.trim();
+  if (!trimmed.startsWith("data:")) return trimmed;
+
+  const match = trimmed.match(/^data:([^;]+);base64,/);
+  if (!match) return trimmed;
+
+  const mimeType = match[1] || "application/octet-stream";
+  const base64Body = trimmed.slice(match[0].length);
+
+  // Small data URLs (< 350KB) can be kept inline in D1 column; larger ones are chunked into media_chunks
+  if (trimmed.length <= 350000) {
+    await db.prepare("DELETE FROM media_chunks WHERE member_id = ? AND field_name = ?").bind(memberId, fieldName).run().catch(() => {});
+    return trimmed;
+  }
+
+  await db.prepare("DELETE FROM media_chunks WHERE member_id = ? AND field_name = ?").bind(memberId, fieldName).run().catch(() => {});
+  const chunkSize = 400000; // multiple of 4 for valid base64 boundaries
+  for (let i = 0, idx = 0; i < base64Body.length; i += chunkSize, idx++) {
+    const chunk = base64Body.slice(i, i + chunkSize);
+    await db.prepare(`
+      INSERT INTO media_chunks (member_id, field_name, mime_type, chunk_index, chunk_data)
+      VALUES (?, ?, ?, ?, ?)
+    `).bind(memberId, fieldName, mimeType, idx, chunk).run();
+  }
+
+  return `/api/media/${memberId}/${encodeURIComponent(fieldName)}?v=${Date.now()}`;
+}
+
+async function storeMediaValue(db, memberId, fieldName, val) {
+  if (Array.isArray(val)) {
+    const stored = [];
+    for (let i = 0; i < val.length; i++) {
+      const item = val[i];
+      if (typeof item === "string" && item.trim()) {
+        stored.push(await storeMediaDataUrl(db, memberId, `${fieldName}_${i}`, item));
+      }
+    }
+    return stored.length > 0 ? JSON.stringify(stored) : "";
+  }
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (!trimmed) return "";
+    if (trimmed.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return await storeMediaValue(db, memberId, fieldName, parsed);
+        }
+      } catch {}
+    }
+    return await storeMediaDataUrl(db, memberId, fieldName, trimmed);
+  }
+  return "";
+}
+
+async function handleServeChunkedMedia(request, db, cors, memberId, fieldName) {
+  try {
+    const decodedField = decodeURIComponent(fieldName || "");
+    const rows = await db.prepare(`
+      SELECT mime_type, chunk_data
+      FROM media_chunks
+      WHERE member_id = ? AND field_name = ?
+      ORDER BY chunk_index ASC
+    `).bind(Number(memberId), decodedField).all();
+
+    const chunks = rows?.results || [];
+    if (chunks.length === 0) {
+      return json({ success: false, message: "Media not found." }, 404, cors);
+    }
+
+    const mimeType = chunks[0].mime_type || "application/octet-stream";
+    const fullBase64 = chunks.map((r) => r.chunk_data || "").join("");
+    const binaryStr = atob(fullBase64);
+    const total = binaryStr.length;
+    const bytes = new Uint8Array(total);
+    for (let i = 0; i < total; i++) {
+      bytes[i] = binaryStr.charCodeAt(i);
+    }
+
+    const baseHeaders = {
+      ...cors,
+      "Content-Type": mimeType,
+      "Accept-Ranges": "bytes",
+      "Cache-Control": "public, max-age=3600",
+    };
+
+    const rangeHeader = request.headers.get("Range");
+    if (rangeHeader) {
+      const m = rangeHeader.match(/bytes=(\d*)-(\d*)/);
+      if (m) {
+        const start = m[1] ? parseInt(m[1], 10) : 0;
+        const end = m[2] ? Math.min(parseInt(m[2], 10), total - 1) : total - 1;
+        if (start >= 0 && start <= end && start < total) {
+          const slice = bytes.subarray(start, end + 1);
+          return new Response(slice, {
+            status: 206,
+            headers: {
+              ...baseHeaders,
+              "Content-Range": `bytes ${start}-${end}/${total}`,
+              "Content-Length": String(slice.byteLength),
+            },
+          });
+        }
+      }
+    }
+
+    return new Response(bytes, {
+      status: 200,
+      headers: {
+        ...baseHeaders,
+        "Content-Length": String(total),
+      },
+    });
+  } catch (err) {
+    console.error("handleServeChunkedMedia error:", err);
+    return json({ success: false, message: "Failed to load media." }, 500, cors);
+  }
+}
+
 async function handleSaveCommercialSection(request, db, cors, section) {
   const member = await getCurrentMember(request, db);
   if (!member) {
@@ -2622,17 +2830,38 @@ async function handleSaveCommercialSection(request, db, cors, section) {
   }
 
   const input = await parseRequestBody(request);
-  const values = input.values || input;
+  let values = input.values !== undefined ? input.values : input;
+  if (typeof values === "string") {
+    try {
+      values = JSON.parse(values);
+    } catch {
+      values = {};
+    }
+  }
+  if (!values || typeof values !== "object" || Array.isArray(values)) {
+    values = {};
+  }
+
+  const commercialFileCols = [
+    "aadhaar_front", "aadhaar_back", "pan_card_scan",
+    "gst_certificate", "shop_establishment_license", "trade_license",
+    "industry_specific_license", "incorporation_certificate", "partnership_deed_moa_aoa",
+    "authorized_signatory_id_proof", "bank_proof", "nominee_id_document",
+    "business_logo", "gallery_photos", "promo_video"
+  ];
+  const fileColSet = new Set(commercialFileCols);
 
   const validCols = [
     "full_legal_name", "father_spouse_name", "dob", "gender", "marital_status", "nationality",
     "aadhaar_number", "pan_number", "passport_number", "voter_id", "driving_license", "blood_group",
-    "business_name", "business_type", "registration_number", "gst_number", "company_pan", "tan_number",
+    "business_name", "business_type", "firm_registration_type", "registration_number", "gst_applicable", "gst_number",
+    "company_pan", "tan_number", "shop_establishment_license_required", "industry_license_required",
     "business_address", "branch_locations", "business_phone", "business_email", "business_website", "google_map_pin",
     "bank_account_number", "ifsc_code", "bank_branch", "upi_id", "income_tax_slab", "nominee_name", "nominee_relation",
     "year_established", "employee_count", "annual_turnover", "products_services", "business_category_tags",
     "awards_certifications", "client_testimonials", "business_bio", "social_links", "referral_id",
-    "preferred_payout_cycle", "emergency_contact_name", "emergency_contact_number", "emergency_relationship"
+    "preferred_payout_cycle", "emergency_contact_name", "emergency_contact_number", "emergency_relationship",
+    ...commercialFileCols
   ];
 
   const fieldAliases = {
@@ -2652,11 +2881,26 @@ async function handleSaveCommercialSection(request, db, cors, section) {
     products_services_offered: "products_services",
     social_media_links: "social_links",
     relationship: "emergency_relationship",
+    legal_type: "firm_registration_type",
+    business_legal_type: "firm_registration_type",
+    industry_license: "industry_specific_license",
+    partnership_moa_aoa: "partnership_deed_moa_aoa",
+    nominee_id_proof: "nominee_id_document",
+    business_gallery: "gallery_photos",
+    business_gallery_photos: "gallery_photos",
+    promotional_video: "promo_video",
+    business_promo_video: "promo_video",
   };
 
   const normalizedInput = { ...values };
+  for (const [k, v] of Object.entries(input || {})) {
+    if (k === "values" || k === "completed" || k.endsWith("_name")) continue;
+    if (v !== undefined && v !== null && v !== "") {
+      normalizedInput[k] = v;
+    }
+  }
   for (const [alias, targetCol] of Object.entries(fieldAliases)) {
-    if (normalizedInput[alias] !== undefined && normalizedInput[targetCol] === undefined) {
+    if (normalizedInput[alias] !== undefined && (normalizedInput[targetCol] === undefined || normalizedInput[targetCol] === "")) {
       normalizedInput[targetCol] = normalizedInput[alias];
     }
   }
@@ -2691,13 +2935,34 @@ async function handleSaveCommercialSection(request, db, cors, section) {
     }
   }
 
+  // Ensure row exists in commercial_kyc before updating
+  const existingRow = await db.prepare("SELECT id FROM commercial_kyc WHERE member_id = ? OR login_id = ? LIMIT 1").bind(member.id, member.login_id).first();
+  if (!existingRow) {
+    await db.prepare("INSERT INTO commercial_kyc (member_id, login_id) VALUES (?, ?)").bind(member.id, member.login_id).run().catch(() => {});
+  }
+
   const updates = [];
   const bindings = [];
 
   for (const col of validCols) {
-    if (normalizedInput[col] !== undefined) {
+    const rawVal = normalizedInput[col];
+    if (rawVal === undefined || rawVal === null) continue;
+
+    if (fileColSet.has(col)) {
+      if (rawVal === "" || (typeof rawVal === "object" && !Array.isArray(rawVal) && Object.keys(rawVal).length === 0)) {
+        continue; // Do not wipe out existing file URL/data when not re-uploaded
+      }
+      if (Array.isArray(rawVal) && rawVal.length === 0) {
+        continue;
+      }
+      const storedVal = await storeMediaValue(db, member.id, col, rawVal);
+      if (storedVal) {
+        updates.push(`${col} = ?`);
+        bindings.push(storedVal);
+      }
+    } else {
       updates.push(`${col} = ?`);
-      bindings.push(String(normalizedInput[col]));
+      bindings.push(String(rawVal));
     }
   }
 
@@ -2814,6 +3079,156 @@ async function handleSubmitCommercialKyc(request, db, cors) {
     data: updatedRecord,
     ...updatedRecord,
   }, 200, cors);
+}
+
+async function handleGetCommercialPublicEdit(request, db, cors) {
+  const member = await getCurrentMember(request, db);
+  if (!member) {
+    return json({ success: false, message: "Member session not found. Please login again." }, 401, cors);
+  }
+
+  const record = await getCommercialKycRecord(member.id, member.login_id, db);
+  const v = record.values || {};
+  const fullMember = (await db.prepare("SELECT * FROM kyc_members WHERE id = ?").bind(member.id).first()) || member;
+
+  const profile = {
+    id: member.id,
+    login_id: member.login_id,
+    business_name: v.business_company_name || v.business_name || "",
+    business_legal_type: v.firm_registration_type || v.business_type || "",
+    business_type: v.business_type || "",
+    business_category: v.business_category_tags || v.business_type || "",
+    city: v.city || fullMember.city || "",
+    district: v.district || fullMember.district || "",
+    state: v.state || fullMember.state || "",
+    branch_locations: v.branch_locations || "",
+    business_contact_number: v.business_contact_number || v.business_phone || fullMember.phone || "",
+    business_email: v.business_email || fullMember.email || "",
+    business_website: v.business_website || "",
+    business_google_map_location: v.google_map_location || v.google_map_pin || "",
+    google_map_location: v.google_map_location || v.google_map_pin || "",
+    business_year_established: v.year_established || "",
+    year_established: v.year_established || "",
+    business_number_of_employees: v.number_of_employees || v.employee_count || "",
+    number_of_employees: v.number_of_employees || v.employee_count || "",
+    products_services_offered: v.products_services_offered || v.products_services || "",
+    business_category_tags: v.business_category_tags || "",
+    business_awards_certifications: v.awards_certifications || "",
+    awards_certifications: v.awards_certifications || "",
+    business_client_testimonials: v.client_testimonials || "",
+    client_testimonials: v.client_testimonials || "",
+    business_bio: v.business_bio || "",
+    business_logo: v.business_logo || "",
+    business_gallery_photos: v.gallery_photos || [],
+    gallery_photos: v.gallery_photos || [],
+    business_promo_video: v.promo_video || "",
+    promo_video: v.promo_video || "",
+    business_social_media_links: v.social_media_links || v.social_links || "",
+    social_media_links: v.social_media_links || v.social_links || "",
+    profile_pic: fullMember.profile_pic || v.business_logo || "",
+  };
+
+  return json({
+    success: true,
+    statusCode: 200,
+    message: "Commercial public profile loaded successfully.",
+    data: { profile },
+    profile,
+  }, 200, cors);
+}
+
+async function handleSaveCommercialPublicEdit(request, db, cors) {
+  const member = await getCurrentMember(request, db);
+  if (!member) {
+    return json({ success: false, message: "Member session not found. Please login again." }, 401, cors);
+  }
+
+  const input = await parseRequestBody(request);
+  const toCsv = (val) => Array.isArray(val) ? val.map(x => String(x ?? "").trim()).filter(Boolean).join(", ") : String(val ?? "").trim();
+
+  const commUpdates = [];
+  const commBindings = [];
+
+  const storedLogo = input.business_logo !== undefined
+    ? await storeMediaValue(db, member.id, "business_logo", input.business_logo)
+    : undefined;
+  const storedPromoVideo = input.business_promo_video !== undefined
+    ? await storeMediaValue(db, member.id, "promo_video", input.business_promo_video)
+    : undefined;
+
+  const fieldMap = {
+    business_name: input.business_name,
+    business_type: input.business_legal_type || input.business_category,
+    firm_registration_type: input.business_legal_type,
+    branch_locations: input.branch_locations !== undefined ? toCsv(input.branch_locations) : undefined,
+    business_phone: input.business_contact_number,
+    business_email: input.business_email,
+    business_website: input.business_website,
+    google_map_pin: input.business_google_map_location,
+    year_established: input.business_year_established,
+    employee_count: input.business_number_of_employees,
+    products_services: input.products_services_offered !== undefined ? toCsv(input.products_services_offered) : undefined,
+    business_category_tags: input.business_category_tags !== undefined ? toCsv(input.business_category_tags) : (input.business_category || undefined),
+    awards_certifications: input.business_awards_certifications !== undefined ? toCsv(input.business_awards_certifications) : undefined,
+    client_testimonials: input.business_client_testimonials !== undefined ? toCsv(input.business_client_testimonials) : undefined,
+    business_bio: input.business_bio,
+    social_links: input.business_social_media_links !== undefined ? toCsv(input.business_social_media_links) : undefined,
+    business_logo: storedLogo,
+    promo_video: storedPromoVideo,
+  };
+
+  for (const [col, val] of Object.entries(fieldMap)) {
+    if (val !== undefined) {
+      commUpdates.push(`${col} = ?`);
+      commBindings.push(String(val));
+    }
+  }
+
+  if (input.business_gallery_photos !== undefined) {
+    let arr = [];
+    if (Array.isArray(input.business_gallery_photos)) {
+      arr = input.business_gallery_photos.map(x => String(x ?? "").trim()).filter(Boolean);
+    } else {
+      const rawGalleryStr = String(input.business_gallery_photos || "").trim();
+      if (rawGalleryStr.startsWith("[")) {
+        try {
+          const parsed = JSON.parse(rawGalleryStr);
+          if (Array.isArray(parsed)) arr = parsed.map(x => String(x ?? "").trim()).filter(Boolean);
+        } catch {}
+      }
+      if (arr.length === 0 && rawGalleryStr) {
+        arr = rawGalleryStr.split(/\n+|(?<!;base64),/).map(x => x.trim()).filter(Boolean);
+      }
+    }
+    const storedGallery = arr.length > 0 ? await storeMediaValue(db, member.id, "gallery_photos", arr) : JSON.stringify([]);
+    commUpdates.push("gallery_photos = ?");
+    commBindings.push(storedGallery || JSON.stringify([]));
+  }
+
+  if (commUpdates.length > 0) {
+    const existingComm = await db.prepare("SELECT id FROM commercial_kyc WHERE member_id = ? OR login_id = ? LIMIT 1").bind(member.id, member.login_id).first();
+    if (!existingComm) {
+      await db.prepare("INSERT INTO commercial_kyc (member_id, login_id) VALUES (?, ?)").bind(member.id, member.login_id).run().catch(() => {});
+    }
+    commUpdates.push("updated_at = datetime('now')");
+    commBindings.push(member.id, member.login_id);
+    await db.prepare(`
+      UPDATE commercial_kyc SET ${commUpdates.join(", ")} WHERE member_id = ? OR login_id = ?
+    `).bind(...commBindings).run().catch(err => console.error("Commercial public edit error:", err));
+  }
+
+  if (input.city !== undefined || input.district !== undefined || input.state !== undefined) {
+    await db.prepare(`
+      UPDATE kyc_members
+      SET city = COALESCE(?, city),
+          district = COALESCE(?, district),
+          state = COALESCE(?, state),
+          updated_at = datetime('now')
+      WHERE id = ?
+    `).bind(input.city ?? null, input.district ?? null, input.state ?? null, member.id).run().catch(() => {});
+  }
+
+  return await handleGetCommercialPublicEdit(request, db, cors);
 }
 
 async function handleReopenCommercialKyc(request, db, cors) {
@@ -4618,11 +5033,11 @@ async function handleGetPublicUser(request, db, cors, loginId) {
   const business = {
     name: commBasic.business_name || commKyc.business_name || member.occupation || "Commercial Business",
     category: commBasic.business_type || commKyc.business_type || commKyc.business_category_tags || "Commercial",
-    legal_type: "Commercial",
+    legal_type: commKyc.firm_registration_type || commKyc.business_type || "Commercial",
     address: commKyc.business_address || member.current_address || "",
     city: commBasic.city || member.city || "",
-    contact_number: member.phone,
-    email: commBasic.email || member.email || "",
+    contact_number: commKyc.business_phone || member.phone,
+    email: commKyc.business_email || commBasic.email || member.email || "",
     website: commKyc.business_website || "",
     google_map_location: commKyc.google_map_pin || "",
     year_established: commKyc.year_established || 2024,
@@ -4630,8 +5045,13 @@ async function handleGetPublicUser(request, db, cors, loginId) {
     products_services: commKyc.products_services || "",
     products_services_offered: commKyc.products_services || "",
     category_tags: commKyc.business_category_tags || "",
+    awards_certifications: commKyc.awards_certifications || "",
+    client_testimonials: commKyc.client_testimonials || "",
     bio: commKyc.business_bio || member.bio || "",
-    logo: member.profile_pic || "",
+    logo: commKyc.business_logo || member.profile_pic || "",
+    business_logo: commKyc.business_logo || member.profile_pic || "",
+    gallery_photos: commKyc.gallery_photos || "",
+    promo_video: commKyc.promo_video || "",
   };
 
   const profile = {
@@ -6251,6 +6671,15 @@ export default {
         return await handleReopenCommercialKyc(request, db, cors);
       }
 
+      if (path === "/api/commercial-profile/public-edit" || path === "/commercial-profile/public-edit") {
+        if (method === "GET") {
+          return await handleGetCommercialPublicEdit(request, db, cors);
+        }
+        if (method === "PATCH" || method === "POST" || method === "PUT") {
+          return await handleSaveCommercialPublicEdit(request, db, cors);
+        }
+      }
+
       if ((path === "/api/commercial-basic-kyc" || path === "/commercial-basic-kyc") && method === "POST") {
         return await handleCommercialBasicKyc(request, db, cors);
       }
@@ -6560,6 +6989,11 @@ async function handleRazorpayGetKey(request, env, cors) {
 
       if ((path === "/profile/upload-banner" || path === "/api/profile/upload-banner" || path === "/profile/upload-cover" || path === "/api/profile/upload-cover") && method === "POST") {
         return await handleCoverPhotoUpload(request, db, cors);
+      }
+
+      const mediaMatch = path.match(/^\/(?:api\/)?media\/(\d+)\/([^\/]+)$/);
+      if (mediaMatch && method === "GET") {
+        return await handleServeChunkedMedia(request, db, cors, mediaMatch[1], mediaMatch[2]);
       }
 
       if ((path.startsWith("/uploads/") || path.startsWith("/api/uploads/")) && method === "GET") {

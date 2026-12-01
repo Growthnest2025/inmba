@@ -166,28 +166,15 @@ const toArray = (
   }
 
   return text
-    .split(
-      /[,|\n]/
-    )
-    .map(
-      (
-        item
-      ) =>
-        item.trim()
-    )
-    .filter(
-      Boolean
-    );
+    .split(/\n+|\||(?<!;base64),/)
+    .map((item) => item.trim())
+    .filter(Boolean);
 };
 
-const toFormList = (
-  value
-) =>
-  toArray(
-    value
-  ).join(
-    ", "
-  );
+const toFormList = (value) => {
+  const arr = toArray(value);
+  return arr.some((x) => String(x).startsWith("data:")) ? arr.join("\n") : arr.join(", ");
+};
 
 const extractProfile = (
   response
@@ -849,6 +836,63 @@ export default function CommercialPublicProfileEdit() {
       }
     };
 
+  const handleMediaFileUpload = async (field, event, multiple = false) => {
+    const selected = Array.from(event.target.files || []);
+    event.target.value = "";
+    if (!selected.length) return;
+
+    const readFileAsDataUrl = (file) =>
+      new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Failed to read file."));
+        reader.readAsDataURL(file);
+      });
+
+    try {
+      setError("");
+      if (field === "business_promo_video") {
+        const file = selected[0];
+        if (file.size > 15 * 1024 * 1024) {
+          setError("Promo video must be 15 MB or smaller.");
+          return;
+        }
+        const dataUrl = await readFileAsDataUrl(file);
+        setForm((prev) => ({ ...prev, business_promo_video: dataUrl }));
+        return;
+      }
+
+      if (multiple) {
+        const dataUrls = [];
+        for (const file of selected) {
+          if (file.size > 5 * 1024 * 1024) {
+            setError("Each gallery image must be 5 MB or smaller.");
+            return;
+          }
+          dataUrls.push(await readFileAsDataUrl(file));
+        }
+        setForm((prev) => {
+          const existing = toArray(prev.business_gallery_photos);
+          return {
+            ...prev,
+            business_gallery_photos: [...existing, ...dataUrls].join("\n"),
+          };
+        });
+        return;
+      }
+
+      const file = selected[0];
+      if (file.size > 5 * 1024 * 1024) {
+        setError("Logo image must be 5 MB or smaller.");
+        return;
+      }
+      const dataUrl = await readFileAsDataUrl(file);
+      setForm((prev) => ({ ...prev, [field]: dataUrl }));
+    } catch (err) {
+      setError(err?.message || "Unable to read selected file.");
+    }
+  };
+
   /* =======================================================
      SAVE
   ======================================================= */
@@ -1191,17 +1235,30 @@ export default function CommercialPublicProfileEdit() {
             }
           />
 
-          <Field
-            label="Business Logo URL"
-            name="business_logo"
-            type="url"
-            value={
-              form.business_logo
-            }
-            onChange={
-              handleChange
-            }
-          />
+          <div className="cppe-field">
+            <label>Business Logo (Upload or URL)</label>
+            <input
+              name="business_logo"
+              type="text"
+              placeholder="Paste logo URL or upload image below"
+              value={form.business_logo}
+              onChange={handleChange}
+            />
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "8px", flexWrap: "wrap" }}>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(e) => handleMediaFileUpload("business_logo", e, false)}
+              />
+              {form.business_logo && (
+                <img
+                  src={profilePhotoUrl(form.business_logo)}
+                  alt="Business Logo"
+                  style={{ width: "54px", height: "54px", objectFit: "cover", borderRadius: "8px", border: "1px solid #d1d5db" }}
+                />
+              )}
+            </div>
+          </div>
         </FormSection>
 
         <FormSection
@@ -1400,30 +1457,56 @@ export default function CommercialPublicProfileEdit() {
           title="Media and Social Links"
           subtitle="Public gallery, promotional video and social profiles"
         >
-          <TextArea
-            label="Business Gallery Image URLs"
-            name="business_gallery_photos"
-            value={
-              form
-                .business_gallery_photos
-            }
-            onChange={
-              handleChange
-            }
-          />
+          <div className="cppe-field cppe-field-full">
+            <label>Business Gallery Images (Upload or URLs)</label>
+            <TextArea
+              label=""
+              name="business_gallery_photos"
+              value={form.business_gallery_photos}
+              onChange={handleChange}
+            />
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "8px", flexWrap: "wrap" }}>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                multiple
+                onChange={(e) => handleMediaFileUpload("business_gallery_photos", e, true)}
+              />
+              {toArray(form.business_gallery_photos).slice(0, 6).map((url, idx) => (
+                <img
+                  key={idx}
+                  src={profilePhotoUrl(url)}
+                  alt={`Gallery ${idx + 1}`}
+                  style={{ width: "54px", height: "54px", objectFit: "cover", borderRadius: "8px", border: "1px solid #d1d5db" }}
+                />
+              ))}
+            </div>
+          </div>
 
-          <Field
-            label="Promotional Video URL"
-            name="business_promo_video"
-            type="url"
-            value={
-              form
-                .business_promo_video
-            }
-            onChange={
-              handleChange
-            }
-          />
+          <div className="cppe-field cppe-field-full">
+            <label>Promotional Video (Upload or URL)</label>
+            <input
+              name="business_promo_video"
+              type="text"
+              placeholder="Paste promo video URL or upload video below"
+              value={form.business_promo_video}
+              onChange={handleChange}
+            />
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", marginTop: "8px", flexWrap: "wrap" }}>
+              <input
+                type="file"
+                accept="video/mp4,video/webm,video/quicktime"
+                onChange={(e) => handleMediaFileUpload("business_promo_video", e, false)}
+              />
+              {form.business_promo_video && (
+                <video
+                  controls
+                  src={profilePhotoUrl(form.business_promo_video)}
+                  style={{ width: "200px", maxHeight: "120px", borderRadius: "8px", background: "#000" }}
+                />
+              )}
+            </div>
+          </div>
 
           <TextArea
             label="Social Media Links"

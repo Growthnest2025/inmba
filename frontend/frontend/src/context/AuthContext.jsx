@@ -169,6 +169,29 @@ export function AuthProvider({
     useCallback(
       () => {
         setMember(null);
+        const memberKeys = [
+          "inmba_session_token",
+          "inmba_auth_token",
+          "inmba_member_login_id",
+          "civilian_login_id",
+          "inmba_civilian_login_id",
+          "last_registered_login_id",
+          "inmba_professional_login_id",
+          "professional_login_id",
+          "commercial_login_id",
+          "inmba_commercial_login_id",
+          "inmba_login_id",
+          "login_id",
+          "member_login_id",
+          "inmba_member",
+          "inmba_user",
+          "commercial_from_registration",
+          "commercial_payment_status",
+        ];
+        memberKeys.forEach((key) => {
+          try { localStorage.removeItem(key); } catch {}
+          try { sessionStorage.removeItem(key); } catch {}
+        });
       },
       []
     );

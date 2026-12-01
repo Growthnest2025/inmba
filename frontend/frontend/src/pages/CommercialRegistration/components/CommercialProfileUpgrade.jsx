@@ -774,6 +774,14 @@ function FileField({
       : selected?.name ||
         "";
 
+  const inputRef = React.useRef(null);
+
+  React.useEffect(() => {
+    if (!selected && inputRef.current) {
+      inputRef.current.value = "";
+    }
+  }, [selected, name]);
+
   return (
     <div className="commercial-kyc-file-field">
       <label>
@@ -787,6 +795,8 @@ function FileField({
       </label>
 
       <input
+        key={name}
+        ref={inputRef}
         type="file"
         accept={
           accept

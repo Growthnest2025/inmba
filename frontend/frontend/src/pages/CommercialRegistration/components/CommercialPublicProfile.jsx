@@ -17,6 +17,61 @@ import "./CommercialPublicProfile.css";
 import { buildDefaultBio } from "../../../utils/defaultBio";
 import { getMembershipTitle } from "../../../utils/membershipTitle";
 import ProfileHeroReferralBar from "../../../components/common/ProfileHeroReferralBar";
+import { BACKEND_URL } from "../../../api/api";
+
+const toPublicAssetUrl = (value) => {
+  const s = String(value ?? "").trim();
+  if (!s) return "";
+  if (/^(https?:|data:|blob:)/i.test(s)) return s;
+  return `${BACKEND_URL}/${s.replace(/^\/+/, "")}`;
+};
+
+const renderPublicMedia = (value, isVideoHint = false) => {
+  let items = [];
+  if (Array.isArray(value)) {
+    items = value.filter(Boolean);
+  } else if (typeof value === "string" && value.trim()) {
+    const trimmed = value.trim();
+    if (trimmed.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) items = parsed.filter(Boolean);
+      } catch {}
+    }
+    if (items.length === 0) items = [trimmed];
+  }
+  const urls = items
+    .map((x) => (typeof x === "string" ? x.trim() : ""))
+    .filter((x) => x && /^(https?:|data:|blob:|\/)/i.test(x));
+  if (urls.length === 0) return "Not Uploaded";
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "4px" }}>
+      {urls.map((raw, idx) => {
+        const url = toPublicAssetUrl(raw);
+        const isVideo = isVideoHint || raw.startsWith("data:video/") || raw.includes("promo_video") || /\.(mp4|webm|mov)(\?|$)/i.test(raw);
+        if (isVideo) {
+          return (
+            <video
+              key={idx}
+              controls
+              src={url}
+              style={{ width: "220px", maxHeight: "140px", borderRadius: "8px", background: "#000" }}
+            />
+          );
+        }
+        return (
+          <a key={idx} href={url} target="_blank" rel="noreferrer">
+            <img
+              src={url}
+              alt={`Media ${idx + 1}`}
+              style={{ width: "80px", height: "80px", objectFit: "cover", borderRadius: "8px", border: "1px solid #d1d5db" }}
+            />
+          </a>
+        );
+      })}
+    </div>
+  );
+};
 
 /* =========================================================
    HELPERS
@@ -860,11 +915,12 @@ export default function CommercialPublicProfile({
         : ""
     );
 
-  const businessLogo =
+  const businessLogo = toPublicAssetUrl(
     toText(
       profile.business_logo ||
         profile.profile_pic
-    );
+    )
+  );
 
   const locationText =
     [
@@ -1864,32 +1920,17 @@ export default function CommercialPublicProfile({
 
           <PublicField
             label="Business Logo"
-            value={
-              availabilityText(
-                profile
-                  .business_logo
-              )
-            }
+            value={renderPublicMedia(profile.business_logo, false)}
           />
 
           <PublicField
             label="Business Gallery"
-            value={
-              availabilityText(
-                profile
-                  .gallery_photos
-              )
-            }
+            value={renderPublicMedia(profile.gallery_photos, false)}
           />
 
           <PublicField
             label="Promo Video"
-            value={
-              availabilityText(
-                profile
-                  .promo_video
-              )
-            }
+            value={renderPublicMedia(profile.promo_video, true)}
           />
 
           <PublicField

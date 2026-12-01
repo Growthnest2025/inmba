@@ -201,15 +201,76 @@ function ProfileField({
   full = false,
   file = false,
 }) {
-  const displayValue =
-    file
-      ? fileStatus(
-          value
-        )
-      : toText(
-          value
-        ) ||
-        "Not Provided";
+  const renderFileValue = () => {
+    let items = [];
+    if (Array.isArray(value)) {
+      items = value.filter(Boolean);
+    } else if (typeof value === "string" && value.trim()) {
+      const trimmed = value.trim();
+      if (trimmed.startsWith("[")) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (Array.isArray(parsed)) items = parsed.filter(Boolean);
+        } catch {}
+      }
+      if (items.length === 0) {
+        items = [trimmed];
+      }
+    }
+
+    const previewItems = items
+      .map((item) => (typeof item === "string" ? item.trim() : ""))
+      .filter((item) => item && (/^(https?:|data:|blob:|\/)/i.test(item)));
+
+    if (previewItems.length > 0) {
+      return (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", marginTop: "6px", alignItems: "center" }}>
+          {previewItems.map((raw, idx) => {
+            const url = toProfilePhotoUrl(raw);
+            const isVideo = raw.startsWith("data:video/") || raw.includes("promo_video") || /\.(mp4|webm|mov)(\?|$)/i.test(raw);
+            const isPdf = raw.startsWith("data:application/pdf") || /\.pdf(\?|$)/i.test(raw);
+            if (isVideo) {
+              return (
+                <div key={idx} style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                  <video
+                    controls
+                    src={url}
+                    style={{ width: "220px", maxHeight: "140px", borderRadius: "8px", background: "#000" }}
+                  />
+                  <a href={url} target="_blank" rel="noreferrer" style={{ fontSize: "12px", color: "#0f766e", fontWeight: 600 }}>
+                    Open Video
+                  </a>
+                </div>
+              );
+            }
+            if (isPdf) {
+              return (
+                <a key={idx} href={url} target="_blank" rel="noreferrer" style={{ fontSize: "13px", color: "#0f766e", fontWeight: 600, textDecoration: "underline" }}>
+                  View PDF {previewItems.length > 1 ? idx + 1 : ""}
+                </a>
+              );
+            }
+            return (
+              <a key={idx} href={url} target="_blank" rel="noreferrer" style={{ display: "inline-flex", flexDirection: "column", gap: "4px", alignItems: "flex-start" }}>
+                <img
+                  src={url}
+                  alt={label}
+                  style={{ width: "86px", height: "86px", objectFit: "cover", borderRadius: "8px", border: "1px solid #d1d5db" }}
+                />
+                <span style={{ fontSize: "11px", color: "#0f766e", fontWeight: 600 }}>View</span>
+              </a>
+            );
+          })}
+        </div>
+      );
+    }
+
+    return fileStatus(value);
+  };
+
+  const displayValue = file
+    ? renderFileValue()
+    : toText(value) || "Not Provided";
 
   return (
     <div

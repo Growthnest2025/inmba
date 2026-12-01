@@ -563,6 +563,20 @@ export default function CommercialProfileEdit() {
       EMPTY_FORM
     );
 
+  const [filesForm, setFilesForm] = useState({ E: {} });
+
+  const updateFile = (section, name, fileOrList) => {
+    setFilesForm((prev) => ({
+      ...prev,
+      [section]: {
+        ...(prev[section] || {}),
+        [name]: fileOrList,
+      },
+    }));
+    setError("");
+    setSuccess("");
+  };
+
   const [
     dashboard,
     setDashboard,
@@ -874,7 +888,7 @@ setCanEdit(
                 ],
 
               files:
-                {},
+                filesForm[sectionId] || {},
             }
           );
         }
@@ -1734,6 +1748,34 @@ setCanEdit(
               updateValue
             }
           />
+
+          <div className="cpe-field">
+            <label>Upload Business Logo</label>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(e) => updateFile("E", "business_logo", e.target.files?.[0] || null)}
+            />
+          </div>
+
+          <div className="cpe-field">
+            <label>Upload Gallery Photos</label>
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              multiple
+              onChange={(e) => updateFile("E", "gallery_photos", Array.from(e.target.files || []))}
+            />
+          </div>
+
+          <div className="cpe-field cpe-field-full">
+            <label>Upload Promo Video</label>
+            <input
+              type="file"
+              accept="video/mp4,video/webm,video/quicktime"
+              onChange={(e) => updateFile("E", "promo_video", e.target.files?.[0] || null)}
+            />
+          </div>
         </EditSection>
 
         {/* =================================================

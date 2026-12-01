@@ -128,6 +128,10 @@
 
   border-radius: 50%;
 
+  pointer-events: none;
+
+  z-index: 0;
+
   background:
     rgba(
       255,
@@ -135,6 +139,14 @@
       255,
       0.07
     );
+}
+
+
+.commercial-dashboard-hero-actions,
+.commercial-dashboard-logout-button {
+  position: relative;
+
+  z-index: 2;
 }
 
 

@@ -15,6 +15,8 @@ import {
   submitCommercialKyc,
 } from "../../../services/commercialKyc.service";
 
+import { BACKEND_URL } from "../../../api/api";
+
 import "./CommercialReview.css";
 
 import CommercialFlowTopbar
@@ -173,41 +175,80 @@ const maskValue = (
    FILE STATUS
 ========================================================= */
 
-const fileStatus = (
-  value
-) => {
-  if (
-    Array.isArray(
-      value
-    )
-  ) {
-    if (
-      value.length ===
-      0
-    ) {
-      return "—";
+const resolveReviewAssetUrl = (raw) => {
+  const s = String(raw ?? "").trim();
+  if (!s) return "";
+  if (/^(https?:|data:|blob:)/i.test(s)) return s;
+  return `${BACKEND_URL}/${s.replace(/^\/+/, "")}`;
+};
+
+const fileStatus = (value) => {
+  let items = [];
+  if (Array.isArray(value)) {
+    items = value.filter(Boolean);
+  } else if (typeof value === "string" && value.trim()) {
+    const trimmed = value.trim();
+    if (trimmed.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) items = parsed.filter(Boolean);
+      } catch {}
     }
-
-    return `${value.length} File(s) Uploaded`;
-  }
-
-  if (
-    typeof value ===
-      "string" &&
-    value.trim()
-  ) {
+    if (items.length === 0) items = [trimmed];
+  } else if (value && typeof value === "object") {
     return "Uploaded";
   }
 
-  if (
-    value &&
-    typeof value ===
-      "object"
-  ) {
-    return "Uploaded";
+  if (items.length === 0) return "—";
+
+  const mediaUrls = items
+    .map((x) => (typeof x === "string" ? x.trim() : ""))
+    .filter((x) => x && /^(https?:|data:|blob:|\/)/i.test(x));
+
+  if (mediaUrls.length === 0) {
+    return Array.isArray(value) ? `${items.length} File(s) Uploaded` : "Uploaded";
   }
 
-  return "—";
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "4px", alignItems: "center" }}>
+      {mediaUrls.map((raw, idx) => {
+        const url = resolveReviewAssetUrl(raw);
+        const isVideo = raw.startsWith("data:video/") || raw.includes("promo_video") || /\.(mp4|webm|mov)(\?|$)/i.test(raw);
+        const isPdf = raw.startsWith("data:application/pdf") || /\.pdf(\?|$)/i.test(raw);
+        if (isVideo) {
+          return (
+            <div key={idx} style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+              <video
+                controls
+                src={url}
+                style={{ width: "210px", maxHeight: "130px", borderRadius: "8px", background: "#000" }}
+              />
+              <a href={url} target="_blank" rel="noreferrer" style={{ fontSize: "11px", color: "#0f766e" }}>
+                Open Video
+              </a>
+            </div>
+          );
+        }
+        if (isPdf) {
+          return (
+            <a key={idx} href={url} target="_blank" rel="noreferrer" style={{ fontSize: "12px", color: "#0f766e", textDecoration: "underline" }}>
+              View PDF {mediaUrls.length > 1 ? idx + 1 : ""}
+            </a>
+          );
+        }
+        return (
+          <a key={idx} href={url} target="_blank" rel="noreferrer" style={{ display: "inline-flex", flexDirection: "column", gap: "2px", alignItems: "flex-start" }}>
+            <img
+              src={url}
+              alt={`Uploaded ${idx + 1}`}
+              style={{ width: "72px", height: "72px", objectFit: "cover", borderRadius: "8px", border: "1px solid #d1d5db" }}
+            />
+            <span style={{ fontSize: "11px", color: "#0f766e" }}>View</span>
+          </a>
+        );
+      })}
+    </div>
+  );
 };
 
 /* =========================================================

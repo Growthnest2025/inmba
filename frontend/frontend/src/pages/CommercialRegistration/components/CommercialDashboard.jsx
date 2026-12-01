@@ -825,8 +825,13 @@ api.get(
 
   const profilePhoto =
     getBackendFileUrl(
+      dashboardData?.business?.logo ||
+      dashboardData?.business?.business_logo ||
+      commercialKyc?.values?.business_logo ||
+      commercialKyc?.files?.business_logo ||
       member.profile_pic_url ||
       member.profile_photo_url ||
+      member.profile_pic ||
       member.logo_url ||
       member.business_logo
     );
