@@ -3307,7 +3307,7 @@ export default function CivilianKyc() {
                 <strong>
                   {
                     values.sponsor_referral_id ||
-                    "System Generated"
+                    "Not Applicable"
                   }
                 </strong>
               </div>

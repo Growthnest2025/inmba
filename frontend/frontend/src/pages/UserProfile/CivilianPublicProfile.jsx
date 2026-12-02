@@ -400,10 +400,13 @@ export default function CivilianPublicProfile({
         profile.profile_pic ||
         "";
 
+    const isPaymentApproved =
+        String(profile.payment_status || "").toLowerCase().trim() === "approved";
+
     const referralLink =
-        (toText(profile.referral_id || profile.login_id) && typeof window !== "undefined"
-            ? `${window.location.origin}/membership-type?ref=${encodeURIComponent(toText(profile.referral_id || profile.login_id))}`
-            : (profile.referral_link || ""));
+        isPaymentApproved && toText(profile.referral_id) && typeof window !== "undefined"
+            ? `${window.location.origin}/membership-type?ref=${encodeURIComponent(toText(profile.referral_id))}`
+            : "";
 
     if (loading) {
         return <div style={{ minHeight: "70vh", display: "grid", placeItems: "center", fontFamily: "Arial, sans-serif" }}>Loading public profile...</div>;
@@ -818,6 +821,8 @@ export default function CivilianPublicProfile({
                                 </div>
                             </section>
 
+                            {isPaymentApproved && referralLink && (
+                            <>
                             <div className="divider" />
 
                             {/* =========================
@@ -885,6 +890,8 @@ export default function CivilianPublicProfile({
                                     )}
                                 </div>
                             </section>
+                            </>
+                            )}
 
                             <div className="divider" />
 

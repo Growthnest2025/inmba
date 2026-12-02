@@ -133,10 +133,25 @@ const MEMBER_FIELDS = `
   is_deleted
 `;
 
+function isCivilianMembership(member) {
+  const t = String(member?.membership_type || "").toLowerCase();
+  const lid = String(member?.login_id || "").toUpperCase();
+  return !(/commercial/i.test(t) || /professional/i.test(t) || lid.startsWith("COM") || lid.startsWith("PRO"));
+}
+
+function visibleReferralId(member) {
+  const status = String(member?.payment_status || "").toLowerCase().trim();
+  if (isCivilianMembership(member) && status !== "approved") {
+    return "";
+  }
+  return String(member?.referral_id || "").trim();
+}
+
 function safeMember(member) {
   if (!member) return null;
 
   const loginIdUpper = String(member.login_id || "").toUpperCase();
+
   const isCommercial = /commercial/i.test(member.membership_type) || loginIdUpper.startsWith("COM");
   const isProfessional = /professional/i.test(member.membership_type) || loginIdUpper.startsWith("PRO");
 
@@ -150,7 +165,7 @@ function safeMember(member) {
     last_name: member.last_name,
     email: member.email,
     phone: member.phone,
-    referral_id: member.referral_id,
+    referral_id: visibleReferralId(member),
     membership_type: isCommercial ? "Commercial Member" : (isProfessional ? "Professional Member" : (member.membership_type || "Civilian Member")),
     payment_status: member.payment_status,
     paymentStatus: member.payment_status,
@@ -1071,10 +1086,11 @@ async function handleRegistration(request, db, cors) {
     phone,
     membership_type: membershipType,
     payment_status: "pending",
-    referral_id: referralId,
+    referral_id: isCivilianMembership({ membership_type: membershipType, login_id: loginId }) ? "" : referralId,
     profile_pic: profilePic || "",
   };
 
+  const exposedRegRef = visibleReferralId(member);
   const responseData = {
     loginId,
     login_id: loginId,
@@ -1084,10 +1100,10 @@ async function handleRegistration(request, db, cors) {
       login_id: loginId,
       loginId: loginId,
     },
-    referral: {
-      referralId,
-      referralLink: `/register?ref=${referralId}`,
-    },
+    referral: exposedRegRef ? {
+      referralId: exposedRegRef,
+      referralLink: `/register?ref=${exposedRegRef}`,
+    } : null,
     nextAction: {
       type: "NAVIGATE",
       path: /commercial/i.test(membershipType) ? "/login/commercial" : (/professional/i.test(membershipType) ? "/professional-registration-success" : "/success"),
@@ -1375,7 +1391,7 @@ async function getCivilianFullKycRecord(memberId, db) {
   if (!values.skills) values.skills = member.skills || "";
   if (member.profile_pic && !files.profile_photo) files.profile_photo = member.profile_pic;
   if (member.cover_photo && !files.cover_photo) files.cover_photo = member.cover_photo;
-  if (!values.sponsor_referral_id) values.sponsor_referral_id = member.referral_id || member.referred_by || "";
+  if (!values.sponsor_referral_id) values.sponsor_referral_id = member.referred_by || "";
   if (!values.network_level_rank) values.network_level_rank = member.network_level || "";
   if (!values.team_size) values.team_size = (Number(member.direct_network || 0) + Number(member.indirect_network || 0)) || "";
   if (!values.royalty_slab_category) values.royalty_slab_category = member.royalty_slab_category || "";
@@ -1401,7 +1417,7 @@ async function getCivilianFullKycRecord(memberId, db) {
       full_name: fullName || "Civilian Member",
       email: member.email || "",
       phone: member.phone || "",
-      referral_id: member.referral_id || "",
+      referral_id: visibleReferralId(member),
       membership_type: member.membership_type || "Civilian Member",
       payment_status: member.payment_status || "pending",
     },
@@ -4280,7 +4296,7 @@ async function getMemberNetworkSummary(db, member) {
     network_level_badge: adminRank,
     network_rank: adminRank,
     rank: adminRank,
-    referral_id: member?.referral_id || "",
+    referral_id: visibleReferralId(member),
   };
 }
 
@@ -4432,6 +4448,7 @@ async function handleGetCivilianProfile(request, db, cors) {
     amount: fullKyc.selectedPlan || ext.amount || "299",
     sections: fullKyc.sections,
     status: fullKyc.status || "draft",
+    referral_id: visibleReferralId(fullMember),
   };
 
   return json({
@@ -5868,7 +5885,7 @@ async function handleGetDashboard(request, db, cors) {
     kyc_status: ext.professional_kyc_status || fullKyc?.status || "draft",
     selected_plan: String(planAmount),
     amount: planAmount,
-    referral_id: fullMember.referral_id || member.referral_id,
+    referral_id: visibleReferralId(fullMember) || visibleReferralId(member),
     referred_by: fullMember.referred_by || member.referred_by,
   };
 
@@ -5908,7 +5925,7 @@ async function handleGetDashboard(request, db, cors) {
     direct_network: directCount,
     indirect_network: indirectCount,
     direct_members: directList,
-    referral_id: member.referral_id,
+    referral_id: visibleReferralId(member),
     acknowledgement_url: member.token ? `/acknowledgement/${member.token}` : null,
   };
 
@@ -6685,6 +6702,7 @@ export default {
           profile_pic: profRecord.files?.profile_photo || civRecord.files?.profile_photo || fullMember.profile_pic || "",
           cover_photo: profRecord.files?.cover_photo || civRecord.files?.cover_photo || fullMember.cover_photo || "",
           banner: profRecord.files?.cover_photo || civRecord.files?.cover_photo || fullMember.cover_photo || "",
+          referral_id: visibleReferralId(fullMember),
         };
 
         delete combinedMember.password;

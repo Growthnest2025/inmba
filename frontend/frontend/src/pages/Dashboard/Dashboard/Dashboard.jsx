@@ -1298,14 +1298,13 @@ export default function Dashboard() {
   ======================================================= */
 
   const referralId =
-    toText(
-      ownerProfile
-        ?.referral_id ??
-      dashboardData
-        ?.referralId ??
-      member.referral_id ??
-      member.login_id
-    );
+    isApproved
+      ? toText(
+          ownerProfile?.referral_id ??
+          dashboardData?.referralId ??
+          member.referral_id
+        )
+      : "";
 
   const referralLink =
     referralId

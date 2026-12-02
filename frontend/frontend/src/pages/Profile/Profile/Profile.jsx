@@ -3078,13 +3078,15 @@ export default function Profile() {
                 }
               />
 
-              <ProfileInfoRow
-                icon="fas fa-share-nodes"
-                label="Referral ID"
-                value={
-                  member.referral_id
-                }
-              />
+              {paymentStatus.value === "approved" && toEmptyText(member.referral_id) && (
+                <ProfileInfoRow
+                  icon="fas fa-share-nodes"
+                  label="Referral ID"
+                  value={
+                    member.referral_id
+                  }
+                />
+              )}
 
               <ProfileInfoRow
                 icon="fas fa-user-check"

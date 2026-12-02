@@ -3358,16 +3358,18 @@ export default function CivilianPublicProfile({
     p.total_network ?? (directMembers + indirectMembers)
   );
 
-  const referralCode = text(
-    firstValue(p.referral_id, p.referralCode, p.login_id, p.loginId)
-  );
+  const isPaymentApproved = String(p.payment_status || "").toLowerCase().trim() === "approved";
+
+  const referralCode = isPaymentApproved
+    ? text(firstValue(p.referral_id, p.referralCode))
+    : "";
 
   const referralOrigin =
     typeof window !== "undefined" && window.location?.origin
       ? window.location.origin
       : "https://inmba.org";
 
-  const referralLink = referralCode
+  const referralLink = (isPaymentApproved && referralCode)
     ? `${referralOrigin}/membership-type?ref=${encodeURIComponent(referralCode)}`
     : "";
 
@@ -3741,12 +3743,14 @@ export default function CivilianPublicProfile({
               )}
             </div>
 
-            <ProfileHeroReferralBar
-              referralCode={referralCode}
-              referralLink={referralLink}
-              copied={copiedReferral}
-              onCopy={(key, val) => copyReferralText(val, key)}
-            />
+            {isPaymentApproved && referralCode && (
+              <ProfileHeroReferralBar
+                referralCode={referralCode}
+                referralLink={referralLink}
+                copied={copiedReferral}
+                onCopy={(key, val) => copyReferralText(val, key)}
+              />
+            )}
 
             <div
               className="civ-pro-role"
@@ -4029,7 +4033,7 @@ export default function CivilianPublicProfile({
               </div>
             </Card>
 
-            {(referralCode || isOwner) && (
+            {isPaymentApproved && referralCode && (
               <Card
                 icon="fas fa-share-from-square"
                 title="Referral Program"
