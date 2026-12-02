@@ -1291,6 +1291,37 @@ async function getCivilianFullKycRecord(memberId, db) {
   for (const f of CIVILIAN_FILE_FIELDS) {
     if (row[f]) files[f] = row[f];
   }
+  if (member.profile_pic && !files.profile_photo) files.profile_photo = member.profile_pic;
+  if (member.cover_photo && !files.cover_photo) files.cover_photo = member.cover_photo;
+
+  // Offload any legacy >60KB inline base64 strings into media_chunks automatically
+  const civOffloadUpdates = [];
+  const civOffloadBindings = [];
+  for (const f of CIVILIAN_FILE_FIELDS) {
+    const curVal = files[f];
+    if (typeof curVal === "string" && curVal.startsWith("data:") && curVal.length > 60000) {
+      const compactUrl = await storeMediaValue(db, memberId, `civ_${f}`, curVal);
+      if (compactUrl) {
+        files[f] = compactUrl;
+        civOffloadUpdates.push(`"${f}" = ?`);
+        civOffloadBindings.push(compactUrl);
+      }
+    }
+  }
+  if (civOffloadUpdates.length > 0) {
+    civOffloadBindings.push(memberId);
+    await db.prepare(`UPDATE civilian_full_kyc SET ${civOffloadUpdates.join(", ")}, updated_at = datetime('now') WHERE member_id = ?`)
+      .bind(...civOffloadBindings).run().catch(() => {});
+  }
+  if (typeof member.profile_pic === "string" && member.profile_pic.startsWith("data:") && member.profile_pic.length > 60000) {
+    const compactPic = files.profile_photo && !String(files.profile_photo).startsWith("data:")
+      ? files.profile_photo
+      : await storeMediaValue(db, memberId, "civ_profile_photo", member.profile_pic);
+    if (compactPic) {
+      files.profile_photo = compactPic;
+      await db.prepare("UPDATE kyc_members SET profile_pic = ? WHERE id = ?").bind(compactPic, memberId).run().catch(() => {});
+    }
+  }
 
   const values = { ...row };
   const excludeFromValues = [
@@ -1528,15 +1559,34 @@ async function handleSaveCivilianSection(request, db, cors, section) {
 
   const updates = [];
   const bindings = [];
+  const civilianFileSet = new Set(CIVILIAN_FILE_FIELDS);
+  const storedFileValues = {};
 
   for (const field of allowed) {
     if (CIVILIAN_KYC_VALID_COLUMNS.has(field) && Object.prototype.hasOwnProperty.call(input, field) && input[field] !== undefined) {
-      updates.push(`"${field}" = ?`);
       const rawVal = input[field];
-      const safeVal = Array.isArray(rawVal)
-        ? rawVal.map(x => String(x ?? "").trim()).filter(Boolean).join(", ")
-        : (typeof rawVal === "object" && rawVal !== null ? JSON.stringify(rawVal) : String(rawVal ?? "").trim());
-      bindings.push(safeVal);
+      if (civilianFileSet.has(field)) {
+        if (
+          rawVal === null ||
+          rawVal === "" ||
+          (Array.isArray(rawVal) && rawVal.length === 0) ||
+          (typeof rawVal === "object" && !Array.isArray(rawVal) && Object.keys(rawVal).length === 0)
+        ) {
+          continue; // Keep existing file if not re-uploaded
+        }
+        const storedVal = await storeMediaValue(db, member.id, `civ_${field}`, rawVal);
+        if (storedVal) {
+          updates.push(`"${field}" = ?`);
+          bindings.push(storedVal);
+          storedFileValues[field] = storedVal;
+        }
+      } else {
+        updates.push(`"${field}" = ?`);
+        const safeVal = Array.isArray(rawVal)
+          ? rawVal.map(x => String(x ?? "").trim()).filter(Boolean).join(", ")
+          : (typeof rawVal === "object" && rawVal !== null ? JSON.stringify(rawVal) : String(rawVal ?? "").trim());
+        bindings.push(safeVal);
+      }
     }
   }
 
@@ -1612,10 +1662,11 @@ async function handleSaveCivilianSection(request, db, cors, section) {
     }
 
     for (const [kycCol, memCol] of Object.entries(syncMap)) {
-      if (input[kycCol] !== undefined && input[kycCol] !== null && String(input[kycCol]).trim() !== "") {
-        const safeVal = Array.isArray(input[kycCol])
-          ? input[kycCol].map(x => String(x ?? "").trim()).filter(Boolean).join(", ")
-          : (typeof input[kycCol] === "object" ? JSON.stringify(input[kycCol]) : String(input[kycCol]).trim());
+      const syncSource = storedFileValues[kycCol] !== undefined ? storedFileValues[kycCol] : input[kycCol];
+      if (syncSource !== undefined && syncSource !== null && String(syncSource).trim() !== "") {
+        const safeVal = Array.isArray(syncSource)
+          ? syncSource.map(x => String(x ?? "").trim()).filter(Boolean).join(", ")
+          : (typeof syncSource === "object" ? JSON.stringify(syncSource) : String(syncSource).trim());
         memUpdates.push(`"${memCol}" = ?`);
         memBindings.push(safeVal);
         if (kycCol === "highest_qualification") {
@@ -4664,7 +4715,8 @@ async function handleProfileUpdate(request, db, cors) {
     const nominiRelationship = toStr(input.nomini_relationship || input.nominee_relationship);
     const nominiAadhar = toStr(input.nomini_aadhar || input.nominee_aadhaar || input.nominee_aadhar);
 
-    const photoUrl = toStr(input.photo || input.photo_data || input.photo_url || input.photoUrl || input.profile_photo || input.profile_pic || input.profile_image_url);
+    const rawPhotoUrl = toStr(input.photo || input.photo_data || input.photo_url || input.photoUrl || input.profile_photo || input.profile_pic || input.profile_image_url);
+    const photoUrl = rawPhotoUrl ? await storeMediaValue(db, member.id, "civ_profile_photo", rawPhotoUrl) : "";
     const instagram = toStr(input.social_instagram || input.instagram_url);
     const linkedin = toStr(input.social_linkedin || input.linkedin_url);
     const facebook = toStr(input.social_facebook || input.facebook_url);
@@ -4676,7 +4728,10 @@ async function handleProfileUpdate(request, db, cors) {
     const bankBranch = toStr(input.bank_branch_name || input.bank_branch || input.branch);
     const ifsc = toStr(input.ifsc_code || input.ifsc);
     const accountNumber = toStr(input.bank_account_number || input.account_number);
-    const coverPhoto = toStr(input.cover_photo || input.banner || input.cover_photo_url);
+    const rawCoverPhoto = toStr(input.cover_photo || input.banner || input.cover_photo_url);
+    const coverPhoto = rawCoverPhoto ? await storeMediaValue(db, member.id, "civ_cover_photo", rawCoverPhoto) : "";
+    const galleryPhotosStored = input.gallery_photos ? await storeMediaValue(db, member.id, "civ_gallery_photos", input.gallery_photos) : "";
+    const introVideoStored = input.intro_video ? await storeMediaValue(db, member.id, "civ_intro_video", input.intro_video) : "";
     const highestQual = toStr(input.highest_qualification || input.educational_qualification || input.education);
     const schoolCollege = toStr(input.school_college_name || input.institution_name || input.ug_college || input.school_name);
     const emergencyContactName = toStr(input.emergency_contact_name);
@@ -4957,7 +5012,7 @@ async function handleProfileUpdate(request, db, cors) {
         nominiName, nominiRelationship, nominiDob, nominiAadhar,
         emergencyContactName, emergencyContactNumber, emergencyRelationship,
         bio, toStr(input.interest_categories), skills, toStr(input.hobbies), toStr(input.preferred_industry),
-        photoUrl, coverPhoto, toStr(input.gallery_photos), toStr(input.intro_video),
+        photoUrl, coverPhoto, galleryPhotosStored, introVideoStored,
         facebook, instagram, linkedin, youtube, website,
         toStr(input.preferred_payout_cycle),
         aadhaarNumber, panNumber,
@@ -5565,7 +5620,8 @@ async function handleProfilePhotoUpload(request, db, cors) {
   }
 
   const input = await parseRequestBody(request);
-  const photoUrl = String(input.photo || input.photo_data || input.photo_url || input.photoUrl || input.profile_photo || input.profile_pic || input.profile_image_url || "").trim();
+  const rawPhotoUrl = String(input.photo || input.photo_data || input.photo_url || input.photoUrl || input.profile_photo || input.profile_pic || input.profile_image_url || "").trim();
+  const photoUrl = rawPhotoUrl ? await storeMediaValue(db, member.id, "civ_profile_photo", rawPhotoUrl) : "";
 
   if (photoUrl) {
     await db.prepare(`
@@ -5617,7 +5673,8 @@ async function handleCoverPhotoUpload(request, db, cors) {
   }
 
   const input = await parseRequestBody(request);
-  const bannerUrl = String(input.photo || input.photo_data || input.photo_url || input.photoUrl || input.cover_photo || input.banner || input.cover || "").trim();
+  const rawBannerUrl = String(input.photo || input.photo_data || input.photo_url || input.photoUrl || input.cover_photo || input.banner || input.cover || "").trim();
+  const bannerUrl = rawBannerUrl ? await storeMediaValue(db, member.id, "civ_cover_photo", rawBannerUrl) : "";
 
   if (bannerUrl) {
     try {

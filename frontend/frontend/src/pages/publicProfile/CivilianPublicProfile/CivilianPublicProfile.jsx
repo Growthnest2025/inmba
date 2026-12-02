@@ -145,9 +145,7 @@ const list = (
   }
 
   return raw
-    .split(
-      /[,|\n]/
-    )
+    .split(/\n+|\||(?<!;base64),/)
     .map(
       (item) =>
         item.trim()
