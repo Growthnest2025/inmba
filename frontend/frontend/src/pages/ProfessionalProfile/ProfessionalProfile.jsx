@@ -120,6 +120,15 @@ const formatDate = (
   );
 };
 
+const maskAadhaar = (value) => {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.length >= 4) {
+    return `XXXX XXXX ${digits.slice(-4)}`;
+  }
+  return String(value ?? "").trim();
+};
+
 /* =========================================================
    ASSET URL
 ========================================================= */
@@ -1633,7 +1642,7 @@ const profileThemeClass =
                   icon="fas fa-fingerprint"
                   label="Aadhaar Number"
                   value={
-                    member.aadhar
+                    maskAadhaar(member.aadhar)
                   }
                 />
 
@@ -1819,14 +1828,6 @@ const profileThemeClass =
                 title="C. Legal & Professional Compliance"
                 subtitle="Professional registrations and compliance documents"
               >
-                <ProfileInfoRow
-                  icon="fas fa-briefcase"
-                  label="Occupation"
-                  value={
-                    member.occupation
-                  }
-                />
-
                 <ProfileInfoRow
                   icon="fas fa-certificate"
                   label="Professional License Number"
@@ -2255,23 +2256,6 @@ const profileThemeClass =
                     member.nomini_relationship ||
                     member.nomini_relation ||
                     member.nominee_relationship
-                  }
-                />
-
-                <ProfileInfoRow
-                  icon="fas fa-fingerprint"
-                  label="Nominee Aadhaar / ID"
-                  value={
-                    member.nomini_aadhar ||
-                    member.nominee_aadhar ||
-                    member.nominee_aadhaar
-                  }
-                />
-
-                <ProfileDocumentRow
-                  label="Nominee ID Document"
-                  value={
-                    member.nomini_id_document
                   }
                 />
               </ProfileCard>
@@ -2821,35 +2805,12 @@ const profileThemeClass =
               subtitle="Your education and career details"
             >
               <ProfileInfoRow
-                icon="fas fa-briefcase"
-                label="Occupation"
-                value={
-                  member.occupation ??
-                  member.profession ??
-                  member.category ??
-                  member.business_category ??
-                  member.professional_title
-                }
-              />
-
-              <ProfileInfoRow
                 icon="fas fa-graduation-cap"
                 label="Education"
                 value={
                   member.education ??
                   member.highest_qualification ??
                   member.degree
-                }
-              />
-
-              <ProfileInfoRow
-                icon="fas fa-certificate"
-                label="Qualification"
-                value={
-                  member.highest_qualification ??
-                  member.educational_qualification ??
-                  member.education ??
-                  member.ug_degree
                 }
               />
 
@@ -2864,27 +2825,6 @@ const profileThemeClass =
                   member.school_college_name
                 }
               />
-
-              <ProfileInfoRow
-                icon="fas fa-book"
-                label="Course"
-                value={
-                  member.ug_degree ??
-                  member.pg_degree ??
-                  member.school_class ??
-                  member.degree_year
-                }
-              />
-
-              {Boolean(member.student_id) && (
-                <ProfileInfoRow
-                  icon="fas fa-id-badge"
-                  label="Student ID"
-                  value={
-                    member.student_id
-                  }
-                />
-              )}
             </ProfileCard>
 
             <ProfileCard
@@ -2958,17 +2898,6 @@ const profileThemeClass =
               />
 
               <ProfileInfoRow
-                icon="fas fa-cake-candles"
-                label="Nominee DOB"
-                value={
-                  formatDate(
-                    member.nomini_dob ??
-                    member.nominee_dob
-                  )
-                }
-              />
-
-              <ProfileInfoRow
                 icon="fas fa-people-arrows"
                 label="Relationship"
                 value={
@@ -2976,16 +2905,6 @@ const profileThemeClass =
                   member.nomini_relation ??
                   member.nominee_relationship ??
                   member.relationship
-                }
-              />
-
-              <ProfileInfoRow
-                icon="fas fa-fingerprint"
-                label="Nominee Aadhaar"
-                value={
-                  member.nomini_aadhar ??
-                  member.nominee_aadhar ??
-                  member.nominee_aadhaar
                 }
               />
             </ProfileCard>

@@ -1484,15 +1484,6 @@ const progress =
             />
 
             <ReviewRow
-              label="Nominee Aadhaar / ID"
-              value={
-                toText(
-                  D.nominee_aadhaar_id
-                )
-              }
-            />
-
-            <ReviewRow
               label="Bank Proof"
               value={
                 fileStatus(

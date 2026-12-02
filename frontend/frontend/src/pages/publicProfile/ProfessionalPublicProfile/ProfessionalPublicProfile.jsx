@@ -25,7 +25,6 @@ import {
 } from "../../../api/api";
 
 import "./ProfessionalPublicProfile.css";
-import { buildDefaultBio } from "../../../utils/defaultBio";
 import { getMembershipTitle } from "../../../utils/membershipTitle";
 import ProfileHeroReferralBar from "../../../components/common/ProfileHeroReferralBar";
 /* =========================================================
@@ -2866,12 +2865,7 @@ const handleProfilePhotoUpload =
                 }
               >
                 <p className="pro-public-about">
-                  {bio ||
-                    buildDefaultBio({
-                      name: displayName,
-                      plan: localProfile?.selected_plan,
-                      membershipType: localProfile?.membership_type || "Professional Member",
-                    })}
+                  {bio || "Not provided"}
                 </p>
 
                 {interestCategories
@@ -2974,13 +2968,6 @@ const handleProfilePhotoUpload =
                 }
               >
                 <div className="pro-info-list">
-                  <InfoRow
-                    label="Occupation"
-                    value={
-                      localProfile.occupation
-                    }
-                  />
-
                   <InfoRow
                     label="Profession"
                     value={

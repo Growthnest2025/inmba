@@ -698,7 +698,7 @@ async function handleRegistration(request, db, cors) {
   const pincode = String(input.pincode || "").trim();
   const gender = String(input.gender || "").trim();
   const maritalStatus = String(input.marital_status || "").trim();
-  const nationality = String(input.nationality || "Indian").trim();
+  const nationality = String(input.nationality || "").trim();
   const occupation = String(input.business_name || input.occupation || input.profession || input.category || "").trim();
   const education = String(input.education || "").trim();
   const nominiRelation = String(input.relationship || input.nomini_relation || input.nominee_relationship || "").trim();
@@ -935,7 +935,7 @@ async function handleRegistration(request, db, cors) {
     )
   `).bind(
     loginId, firstName, lastName || null, fatherName || null, dob || null, email || null, phone,
-    pincode || null, gender || null, maritalStatus || null, nationality || "Indian", occupation || null, education || null,
+    pincode || null, gender || null, maritalStatus || null, nationality || null, occupation || null, education || null,
     membershipType, canonicalReferredBy || null, referralId, aadhar || null, pan || null, profilePic || null, memberToken, passwordHash,
     nowIso
   ).run();
@@ -1205,9 +1205,6 @@ const CIVILIAN_SECTION_FIELDS = {
     "income_tax_slab",
     "nominee_name",
     "nominee_relationship",
-    "nominee_id",
-    "nominee_dob",
-    "nominee_aadhaar",
   ],
   D: [
     "highest_qualification",
@@ -1350,7 +1347,7 @@ async function getCivilianFullKycRecord(memberId, db) {
   if (!values.gender) values.gender = member.gender || "";
   if (!values.blood_group) values.blood_group = member.blood_group || "";
   if (!values.marital_status) values.marital_status = member.marital_status || "";
-  if (!values.nationality) values.nationality = member.nationality || "Indian";
+  if (!values.nationality) values.nationality = member.nationality || "";
   if (!values.aadhaar_number) values.aadhaar_number = member.aadhar || member.entity_aadhar_number || "";
   if (!values.pan_number) values.pan_number = member.pan_number || "";
   if (!values.secondary_mobile) values.secondary_mobile = member.contact_number || member.secondary_mobile || "";
@@ -2064,7 +2061,7 @@ async function getCommercialKycRecord(memberId, loginId, db) {
     dob: row.dob || "",
     gender: row.gender || "",
     marital_status: row.marital_status || "",
-    nationality: row.nationality || "Indian",
+    nationality: row.nationality || "",
     aadhaar_number: row.aadhaar_number || "",
     pan_number: row.pan_number || "",
     passport_number: row.passport_number || "",
@@ -2377,10 +2374,10 @@ async function handleGetCommercialDashboard(request, db, cors) {
       website: commKyc.business_website || "",
       googleMapLocation: commKyc.google_map_pin || "",
       google_map_location: commKyc.google_map_pin || "",
-      yearEstablished: commKyc.year_established || 2024,
-      year_established: commKyc.year_established || 2024,
-      numberOfEmployees: commKyc.employee_count || 5,
-      number_of_employees: commKyc.employee_count || 5,
+      yearEstablished: commKyc.year_established || "",
+      year_established: commKyc.year_established || "",
+      numberOfEmployees: commKyc.employee_count || "",
+      number_of_employees: commKyc.employee_count || "",
       productsServices: commKyc.products_services || "",
       products_services_offered: commKyc.products_services || "",
       categoryTags: commKyc.business_category_tags || "",
@@ -3541,7 +3538,7 @@ async function getProfessionalKycRecord(memberId, db) {
     gender: profKycRow?.gender || member.gender || civKycRow?.gender || "",
     blood_group: profKycRow?.blood_group || member.blood_group || civKycRow?.blood_group || "",
     marital_status: profKycRow?.marital_status || member.marital_status || civKycRow?.marital_status || "",
-    nationality: profKycRow?.nationality || member.nationality || civKycRow?.nationality || "Indian",
+    nationality: profKycRow?.nationality || member.nationality || civKycRow?.nationality || "",
     aadhar: profKycRow?.aadhar_number || member.aadhar || civKycRow?.aadhaar_number || "",
     aadhar_number: profKycRow?.aadhar_number || member.aadhar || civKycRow?.aadhaar_number || "",
     aadhaar_number: profKycRow?.aadhar_number || member.aadhar || civKycRow?.aadhaar_number || "",
@@ -3561,7 +3558,7 @@ async function getProfessionalKycRecord(memberId, db) {
     district: member.district || profKycRow?.district || civKycRow?.district || parsedKycData.district || "",
     state: member.state || profKycRow?.state || civKycRow?.state || parsedKycData.state || "",
     pincode: member.pincode || profKycRow?.pincode || civKycRow?.pincode || parsedKycData.pincode || "",
-    country: member.country || profKycRow?.country || civKycRow?.nationality || parsedKycData.country || "Indian",
+    country: member.country || profKycRow?.country || parsedKycData.country || "",
     occupation: member.occupation || member.profession || profKycRow?.occupation || profKycRow?.profession || civKycRow?.occupation || parsedKycData.occupation || parsedKycData.profession || "",
     profession: member.profession || member.occupation || profKycRow?.profession || profKycRow?.occupation || parsedKycData.profession || "",
     education: member.education || member.educational_qualification || profKycRow?.education || profKycRow?.highest_qualification || civKycRow?.highest_qualification || parsedKycData.education || parsedKycData.highest_qualification || "",
@@ -3839,7 +3836,7 @@ async function handleSaveProfessionalSection(request, db, cors, section) {
       district: input.district,
       state: input.state,
       pincode: input.pincode,
-      country: input.country || "Indian",
+      country: input.country || "",
       occupation: input.occupation || input.profession || input.professional_title,
       profession: input.profession || input.occupation,
       education: input.education || input.highest_qualification || input.degree,
@@ -3893,7 +3890,7 @@ async function handleSaveProfessionalSection(request, db, cors, section) {
       dob: input.dob || input.date_of_birth,
       gender: input.gender,
       marital_status: input.marital_status,
-      nationality: input.nationality || "Indian",
+      nationality: input.nationality || "",
       blood_group: input.blood_group,
       occupation: input.occupation || input.profession || input.professional_title,
       profession: input.profession || input.occupation,
@@ -3903,7 +3900,7 @@ async function handleSaveProfessionalSection(request, db, cors, section) {
       district: input.district,
       state: input.state,
       pincode: input.pincode,
-      country: input.country || "Indian",
+      country: input.country || "",
       address: input.address || input.current_address,
       skills: input.skills || input.professional_skills,
       bio: input.professional_bio || input.bio,
@@ -3969,7 +3966,7 @@ async function handleSaveProfessionalSection(request, db, cors, section) {
         gender: input.gender,
         blood_group: input.blood_group,
         marital_status: input.marital_status,
-        nationality: input.nationality || "Indian",
+        nationality: input.nationality || "",
         aadhaar_number: input.aadhar_number || input.aadhar,
         pan_number: input.pan_number || input.pan,
         primary_mobile: input.phone,
@@ -4330,7 +4327,7 @@ async function handleGetCivilianProfile(request, db, cors) {
     gender: fullMember.gender || fullKyc?.values?.gender || "",
     blood_group: fullMember.blood_group || fullKyc?.values?.blood_group || "",
     marital_status: fullMember.marital_status || fullKyc?.values?.marital_status || "",
-    nationality: fullMember.nationality || fullKyc?.values?.nationality || "Indian",
+    nationality: fullMember.nationality || fullKyc?.values?.nationality || "",
     aadhaar_number: fullMember.aadhar || fullMember.aadhaar_number || fullKyc?.values?.aadhaar_number || "",
     pan_number: fullMember.pan_number || fullKyc?.values?.pan_number || "",
     email: fullMember.email || member.email || "",
@@ -4572,7 +4569,7 @@ async function handleGetProfessionalProfile(request, db, cors) {
     district: fullMember.district || pv.district || "",
     state: fullMember.state || pv.state || "",
     pincode: fullMember.pincode || pv.pincode || "",
-    country: fullMember.country || pv.country || "Indian",
+    country: fullMember.country || pv.country || "",
     occupation: fullMember.occupation || pv.occupation || pv.profession || pv.professional_title || "",
     education: fullMember.education || pv.education || pv.highest_qualification || pv.degree || "",
     highest_qualification: fullMember.highest_qualification || pv.highest_qualification || pv.education || "",
@@ -5044,7 +5041,7 @@ async function handleProfileUpdate(request, db, cors) {
         district: district || pv.district || updatedMember.district || "",
         state: state || pv.state || updatedMember.state || "",
         pincode: pincode || pv.pincode || updatedMember.pincode || "",
-        country: nationality || pv.country || updatedMember.country || "Indian",
+        country: nationality || pv.country || updatedMember.country || "",
         occupation: occupation || pv.occupation || updatedMember.occupation || "",
         profession: occupation || pv.profession || updatedMember.profession || "",
         education: education || pv.education || updatedMember.education || "",
@@ -5195,8 +5192,8 @@ async function handleGetPublicUser(request, db, cors, loginId) {
     email: commKyc.business_email || commBasic.email || member.email || "",
     website: commKyc.business_website || "",
     google_map_location: commKyc.google_map_pin || "",
-    year_established: commKyc.year_established || 2024,
-    number_of_employees: commKyc.employee_count || 5,
+    year_established: commKyc.year_established || "",
+    number_of_employees: commKyc.employee_count || "",
     products_services: commKyc.products_services || "",
     products_services_offered: commKyc.products_services || "",
     category_tags: commKyc.business_category_tags || "",
@@ -5254,7 +5251,7 @@ async function handleGetPublicUser(request, db, cors, loginId) {
     current_address: (isProfessional ? (profData.current_address || profData.address || member.address) : (fullKyc?.values?.current_address || member.current_address || member.address)) || "",
     permanent_address: (isProfessional ? (profData.permanent_address || "") : (fullKyc?.values?.permanent_address || "")) || "",
     address: (isProfessional ? (profData.address || profData.current_address || member.address) : (fullKyc?.values?.current_address || member.current_address || member.address)) || "",
-    country: "India",
+    country: "",
     profession: (isProfessional ? (profData.occupation || profData.profession || member.occupation) : (member.occupation || "")) || "",
     occupation: (isProfessional ? (profData.occupation || profData.profession || member.occupation) : (member.occupation || "")) || "",
     education: (isProfessional ? (profData.education || profData.highest_qualification || member.education) : (fullKyc?.values?.highest_qualification || fullKyc?.values?.education_level || member.education)) || "",

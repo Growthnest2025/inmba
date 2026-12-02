@@ -451,17 +451,11 @@ const FIELD_LABELS = {
   nomini_relationship:
     "Nominee Relationship",
 
-  nomini_aadhar:
-    "Nominee Aadhaar / ID",
-
   bank_proof:
     "Bank Proof",
 
   income_tax_declaration:
     "Income Tax Declaration",
-
-  nomini_id_document:
-    "Nominee ID Document",
 
   referral_id:
     "Sponsor / Referral ID",

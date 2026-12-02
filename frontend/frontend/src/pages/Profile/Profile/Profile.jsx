@@ -72,6 +72,19 @@ const toEmptyText = (
   ).trim();
 };
 
+const maskAadhaar = (
+  value
+) => {
+  const digits = String(
+    value ?? ""
+  ).replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.length >= 4) {
+    return `XXXX XXXX ${digits.slice(-4)}`;
+  }
+  return String(value ?? "").trim();
+};
+
 /* =========================================================
    DATE
 ========================================================= */
@@ -1655,7 +1668,7 @@ export default function Profile() {
                   icon="fas fa-fingerprint"
                   label="Aadhaar Number"
                   value={
-                    member.aadhar
+                    maskAadhaar(member.aadhar)
                   }
                 />
 
@@ -2270,16 +2283,6 @@ export default function Profile() {
                     member.nominee_relationship
                   }
                 />
-
-                <ProfileInfoRow
-                  icon="fas fa-fingerprint"
-                  label="Nominee Aadhaar / ID"
-                  value={
-                    member.nomini_aadhar ||
-                    member.nominee_aadhar ||
-                    member.nominee_aadhaar
-                  }
-                />
               </ProfileCard>
 
               {/* ===========================================
@@ -2734,8 +2737,10 @@ export default function Profile() {
                 icon="fas fa-id-card"
                 label="Aadhaar Number"
                 value={
-                  member.aadhaar_number ??
-                  member.aadhar
+                  maskAadhaar(
+                    member.aadhaar_number ??
+                    member.aadhar
+                  )
                 }
               />
 
@@ -2911,16 +2916,6 @@ export default function Profile() {
                   member.google_map_location
                 }
               />
-
-              <ProfileInfoRow
-                icon="fas fa-earth-asia"
-                label="Country"
-                value={
-                  member.country ??
-                  member.nationality ??
-                  "India"
-                }
-              />
             </ProfileCard>
 
             <ProfileCard
@@ -2930,12 +2925,9 @@ export default function Profile() {
             >
               <ProfileInfoRow
                 icon="fas fa-briefcase"
-                label="Preferred Industry / Occupation"
+                label="Preferred Industry"
                 value={
-                  member.preferred_industry ??
-                  member.occupation ??
-                  member.profession ??
-                  member.category
+                  member.preferred_industry
                 }
               />
 
@@ -3171,15 +3163,6 @@ export default function Profile() {
               />
 
               <ProfileInfoRow
-                icon="fas fa-calendar"
-                label="Nominee DOB"
-                value={
-                  member.nominee_dob ??
-                  member.nomini_dob
-                }
-              />
-
-              <ProfileInfoRow
                 icon="fas fa-people-arrows"
                 label="Relationship"
                 value={
@@ -3187,24 +3170,6 @@ export default function Profile() {
                   member.nomini_relationship ??
                   member.nomini_relation ??
                   member.relationship
-                }
-              />
-
-              <ProfileInfoRow
-                icon="fas fa-id-card"
-                label="Nominee Aadhaar"
-                value={
-                  member.nominee_aadhaar ??
-                  member.nominee_aadhar ??
-                  member.nomini_aadhar
-                }
-              />
-
-              <ProfileDocumentRow
-                label="Nominee ID Proof"
-                value={
-                  member.nominee_id ??
-                  member.nomini_id_document
                 }
               />
             </ProfileCard>

@@ -45,7 +45,7 @@ const EMPTY_FORM = {
     date_of_birth: "",
     gender: "",
     marital_status: "",
-    nationality: "Indian",
+    nationality: "",
     aadhaar_number: "",
     pan_number: "",
     passport_number: "",
@@ -1601,19 +1601,6 @@ setCanEdit(
             value={
               form.D
                 .nominee_relationship
-            }
-            onChange={
-              updateValue
-            }
-          />
-
-          <EditField
-            label="Nominee Aadhaar / ID"
-            section="D"
-            name="nominee_aadhaar_id"
-            value={
-              form.D
-                .nominee_aadhaar_id
             }
             onChange={
               updateValue

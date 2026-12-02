@@ -27,7 +27,6 @@ import {
 } from "../../../services/profile.service";
 
 import "./CivilianPublicProfile.css";
-import { buildDefaultBio } from "../../../utils/defaultBio";
 import { getMembershipTitle } from "../../../utils/membershipTitle";
 import ProfileHeroReferralBar from "../../../components/common/ProfileHeroReferralBar";
 
@@ -1762,33 +1761,11 @@ function EditModal({
                 />
 
                 <Field
-                  label="Nominee DOB"
-                  value={data.nomini_dob}
-                  onChange={(value) =>
-                    change(
-                      "nomini_dob",
-                      value
-                    )
-                  }
-                />
-
-                <Field
                   label="Nominee Relationship"
                   value={data.nomini_relationship}
                   onChange={(value) =>
                     change(
                       "nomini_relationship",
-                      value
-                    )
-                  }
-                />
-
-                <Field
-                  label="Nominee Aadhaar / ID"
-                  value={data.nomini_aadhar}
-                  onChange={(value) =>
-                    change(
-                      "nomini_aadhar",
                       value
                     )
                   }
@@ -4259,9 +4236,10 @@ export default function CivilianPublicProfile({
 
                 <InfoRow
                   label="Aadhaar"
-                  value={
-                    p.aadhaar_number
-                  }
+                  value={(() => {
+                    const digits = String(p.aadhaar_number || "").replace(/\D/g, "");
+                    return digits.length >= 4 ? `XXXX XXXX ${digits.slice(-4)}` : text(p.aadhaar_number);
+                  })()}
                 />
 
                 <InfoRow
@@ -4335,11 +4313,21 @@ export default function CivilianPublicProfile({
                 />
 
                 <InfoRow
-                  label="Nominee"
+                  label="Nominee Name"
                   value={
                     firstValue(
                       p.nominee_name,
                       p.nominee
+                    )
+                  }
+                />
+
+                <InfoRow
+                  label="Nominee Relationship"
+                  value={
+                    firstValue(
+                      p.nominee_relationship,
+                      p.nomini_relationship
                     )
                   }
                 />
@@ -4388,13 +4376,7 @@ export default function CivilianPublicProfile({
               }
             >
               <p className="civ-about">
-                {text(p.bio) ||
-                  buildDefaultBio({
-                    name: getBaseName(p),
-                    plan: p.selected_plan,
-                    membershipLabel: p.membership_level,
-                    membershipType: p.membership_type || "Civilian Member",
-                  })}
+                {text(p.bio) || "Not provided"}
               </p>
             </Card>
             )}

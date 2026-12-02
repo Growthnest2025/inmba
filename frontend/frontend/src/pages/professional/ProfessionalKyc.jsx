@@ -25,7 +25,6 @@ import {
 
 import "./ProfessionalKyc.css";
 import { asObject } from "../../utils/commonHelpers";
-import { buildDefaultBio } from "../../utils/defaultBio";
 
 /* =========================================================
    FALLBACK SECTIONS
@@ -1198,20 +1197,6 @@ const SECTION_FIELDS = {
 
       required: true,
     },
-
-    {
-      name:
-        "nomini_aadhar",
-
-      label:
-        "Nominee Aadhaar / ID",
-
-      maxLength:
-        12,
-
-      inputMode:
-        "numeric",
-    },
   ],
 
   /* =======================================================
@@ -1544,14 +1529,6 @@ const SECTION_UPLOADS = {
 
       label:
         "Income Tax / 15G-15H Document",
-    },
-
-    {
-      name:
-        "nomini_id_document",
-
-      label:
-        "Nominee ID Document",
     },
   ],
 
@@ -2272,12 +2249,6 @@ export default function ProfessionalKyc() {
                   field.name
                 ]
               );
-            if ((section === "G" || section === "F") && (field.name === "professional_bio" || field.name === "bio") && !nextValues[field.name].trim()) {
-              const m = getMemberFromResponse(response);
-              const fullName = [m?.first_name, m?.last_name].filter(Boolean).join(" ").trim() || toText(values.full_name || m?.full_name || "");
-              const selPlan = toText(values.selected_plan || m?.selected_plan || "299").trim();
-              nextValues[field.name] = buildDefaultBio({ name: fullName, plan: selPlan, membershipType: m?.membership_type || "Professional Member" });
-            }
           }
         );
 
@@ -3145,20 +3116,6 @@ export default function ProfessionalKyc() {
               field.name
             ] =
               "Enter a valid 12-digit Aadhaar number.";
-          }
-
-          if (
-            field.name ===
-              "nomini_aadhar" &&
-            value &&
-            !/^\d{12}$/.test(
-              value
-            )
-          ) {
-            nextErrors[
-              field.name
-            ] =
-              "Enter a valid 12-digit Aadhaar / ID number.";
           }
 
           if (

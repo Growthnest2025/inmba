@@ -24,7 +24,6 @@ import "./CommercialProfileUpgrade.css";
 
 import CommercialFlowTopbar
   from "./CommercialFlowTopbar";
-import { buildDefaultBio } from "../../../utils/defaultBio";
 
 /* =========================================================
    CONFIG
@@ -122,7 +121,7 @@ const EMPTY_FORM = {
     date_of_birth: "",
     gender: "",
     marital_status: "",
-    nationality: "Indian",
+    nationality: "",
 
     aadhaar_number: "",
     pan_number: "",
@@ -1584,9 +1583,16 @@ export default function CommercialProfileUpgrade() {
 
           const mergedComm = mergeServerSections(data.sections);
 
-          // Merge local storage draft so user-entered data is never lost
+          // Merge login-scoped local storage draft so user-entered data persists without leaking across accounts
           try {
-            const draftStr = localStorage.getItem("inmba_commercial_kyc_draft");
+            const ownerId = String(
+              data?.member?.login_id ||
+              sessionStorage.getItem("commercial_login_id") ||
+              sessionStorage.getItem("inmba_commercial_login_id") ||
+              ""
+            ).trim();
+            const draftKey = ownerId ? `inmba_commercial_kyc_draft_${ownerId}` : "";
+            const draftStr = draftKey ? localStorage.getItem(draftKey) : "";
             if (draftStr) {
               const draftData = JSON.parse(draftStr);
               if (draftData && typeof draftData === "object") {
@@ -1606,14 +1612,6 @@ export default function CommercialProfileUpgrade() {
             }
           } catch {}
 
-          if (!String(mergedComm.E?.business_bio || "").trim()) {
-            const ownerName = mergedComm.A?.business_name || mergedComm.A?.authorized_person_name || data?.member?.first_name || "";
-            const planVal = String(data?.selectedPlan?.amount || data?.selectedPlan?.id || selectedPlan?.amount || selectedPlan?.id || "2999").trim();
-            mergedComm.E = {
-              ...(mergedComm.E || {}),
-              business_bio: buildDefaultBio({ name: ownerName, plan: planVal, membershipType: "Commercial Member" }),
-            };
-          }
           setForm(mergedComm);
         }
 
@@ -1930,10 +1928,18 @@ export default function CommercialProfileUpgrade() {
           };
 
           try {
-            localStorage.setItem(
-              "inmba_commercial_kyc_draft",
-              JSON.stringify(updatedForm)
-            );
+            const ownerId = String(
+              serverSections?.member?.login_id ||
+              sessionStorage.getItem("commercial_login_id") ||
+              sessionStorage.getItem("inmba_commercial_login_id") ||
+              ""
+            ).trim();
+            if (ownerId) {
+              localStorage.setItem(
+                `inmba_commercial_kyc_draft_${ownerId}`,
+                JSON.stringify(updatedForm)
+              );
+            }
           } catch {}
 
           return updatedForm;
@@ -3264,19 +3270,6 @@ export default function CommercialProfileUpgrade() {
                 ]}
                 error={fieldErrors.nominee_relationship}
               />
-
-              <Field
-                label="Nominee Aadhaar / ID"
-                name="nominee_aadhaar_id"
-                value={
-                  values.nominee_aadhaar_id
-                }
-                maxLength={12}
-                placeholder="12-digit Aadhaar number"
-                onChange={
-                  updateValue
-                }
-              />
             </div>
 
             <div className="commercial-kyc-upload-grid">
@@ -3300,23 +3293,6 @@ export default function CommercialProfileUpgrade() {
                   fieldErrors.bank_proof
                 }
                 description="PDF, JPG or PNG · Max 5 MB"
-              />
-
-              <FileField
-                label="Nominee ID Document"
-                name="nominee_id_document"
-                accept={
-                  DOCUMENT_ACCEPT
-                }
-                selected={
-                  sectionFiles.nominee_id_document
-                }
-                existing={
-                  existing.nominee_id_document
-                }
-                onChange={
-                  updateFile
-                }
               />
             </div>
           </>

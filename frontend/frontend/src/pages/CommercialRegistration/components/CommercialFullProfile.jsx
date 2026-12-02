@@ -190,6 +190,15 @@ const getInitials = (
     .toUpperCase();
 };
 
+const maskAadhaar = (value) => {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.length >= 4) {
+    return `XXXX XXXX ${digits.slice(-4)}`;
+  }
+  return toText(value);
+};
+
 /* =========================================================
    PROFILE FIELD
 ========================================================= */
@@ -963,7 +972,7 @@ export default function CommercialFullProfile() {
             icon="fa-solid fa-fingerprint"
             label="Aadhaar Number"
             value={
-              A.aadhaar_number
+              maskAadhaar(A.aadhaar_number)
             }
           />
 
@@ -1057,15 +1066,6 @@ export default function CommercialFullProfile() {
             icon="fa-solid fa-briefcase"
             label="Business Type"
             value={
-              B.business_type
-            }
-          />
-
-          <ProfileField
-            icon="fa-solid fa-building"
-            label="Firm Registration Type"
-            value={
-              B.firm_registration_type ||
               B.business_type
             }
           />
@@ -1278,14 +1278,6 @@ export default function CommercialFullProfile() {
           />
 
           <ProfileField
-            icon="fa-solid fa-receipt"
-            label="GST Applicable"
-            value={
-              D.gst_applicable
-            }
-          />
-
-          <ProfileField
             icon="fa-solid fa-file-invoice"
             label="GST Number"
             value={
@@ -1319,27 +1311,10 @@ export default function CommercialFullProfile() {
           />
 
           <ProfileField
-            icon="fa-solid fa-id-card"
-            label="Nominee Aadhaar / ID"
-            value={
-              D.nominee_aadhaar_id
-            }
-          />
-
-          <ProfileField
             icon="fa-solid fa-file"
             label="Bank Proof"
             value={
               D.bank_proof
-            }
-            file
-          />
-
-          <ProfileField
-            icon="fa-solid fa-file"
-            label="Nominee ID Proof"
-            value={
-              D.nominee_id_proof
             }
             file
           />

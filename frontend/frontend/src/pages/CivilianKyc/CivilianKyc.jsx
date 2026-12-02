@@ -24,7 +24,6 @@ import {
 } from "../../services/CivilianKyc.service";
 
 import "./CivilianKyc.css";
-import { buildDefaultBio } from "../../utils/defaultBio";
 
 /* =========================================================
    CONFIG
@@ -84,7 +83,7 @@ const EMPTY_FORM = {
     dob: "",
     gender: "",
     marital_status: "",
-    nationality: "Indian",
+    nationality: "",
 
     aadhaar_number: "",
     pan_number: "",
@@ -1135,7 +1134,7 @@ export default function CivilianKyc() {
               dob: toDateInputString(member?.dob || member?.date_of_birth || ""),
               gender: member?.gender || "",
               marital_status: member?.marital_status || "",
-              nationality: member?.nationality || "Indian",
+              nationality: member?.nationality || "",
               aadhaar_number: member?.aadhar || member?.aadhaar || member?.aadhaar_number || "",
               pan_number: member?.pan_number || member?.pan || "",
               blood_group: member?.blood_group || "",
@@ -1155,7 +1154,7 @@ export default function CivilianKyc() {
             },
 
             C: {
-              account_holder_name: member?.account_holder || fullName,
+              account_holder_name: member?.account_holder || "",
               bank_name: member?.bank_name || "",
               bank_account_number: member?.account_number || member?.bank_account_number || "",
               ifsc_code: member?.ifsc_code || member?.ifsc || "",
@@ -1380,25 +1379,7 @@ export default function CivilianKyc() {
           sections
         );
 
-        const selectedPlanForBio =
-          String(
-            data?.selectedPlan ||
-              data?.selected_plan ||
-              window.localStorage.getItem("civilianSelectedPlan") ||
-              ""
-          ).trim();
-        const enrichedForm = { ...mergedBasic.next };
-        if (!String(enrichedForm.F?.bio || "").trim()) {
-          enrichedForm.F = {
-            ...(enrichedForm.F || {}),
-            bio: buildDefaultBio({
-              name: basic.summary?.name || enrichedForm.A?.full_name,
-              plan: selectedPlanForBio,
-              membershipType: data?.member?.membership_type || "Civilian Member",
-            }),
-          };
-        }
-        setForm(enrichedForm);
+        setForm({ ...mergedBasic.next });
 
         const filesSource =
           data.filesBySection ||
@@ -2885,23 +2866,6 @@ export default function CivilianKyc() {
                   updateFile
                 }
                 description="PDF, JPG or PNG · Max 5 MB"
-              />
-
-              <FileField
-                label="Nominee ID Proof"
-                name="nominee_id"
-                accept={
-                  DOCUMENT_ACCEPT
-                }
-                selected={
-                  sectionFiles.nominee_id
-                }
-                existing={
-                  existing.nominee_id
-                }
-                onChange={
-                  updateFile
-                }
               />
             </div>
           </>

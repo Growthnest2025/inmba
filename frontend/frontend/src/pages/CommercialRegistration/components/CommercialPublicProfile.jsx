@@ -14,7 +14,6 @@ import {
 } from "../../../services/commercialPublicProfile.service";
 
 import "./CommercialPublicProfile.css";
-import { buildDefaultBio } from "../../../utils/defaultBio";
 import { getMembershipTitle } from "../../../utils/membershipTitle";
 import ProfileHeroReferralBar from "../../../components/common/ProfileHeroReferralBar";
 import { BACKEND_URL } from "../../../api/api";
@@ -942,11 +941,7 @@ export default function CommercialPublicProfile({
   .filter(Boolean)
   .join(", ");
 
-  const businessBio =
-    toText(
-      profile.business_bio
-    ) ||
-    "INMBA Commercial Member business profile.";
+  const businessBio = toText(profile.business_bio);
 
   const branches =
     toText(
@@ -1462,7 +1457,7 @@ export default function CommercialPublicProfile({
 
           <PublicField
             label="Nationality"
-            value={profile.nationality || "Indian"}
+            value={profile.nationality}
           />
 
           <PublicField
@@ -1824,12 +1819,6 @@ export default function CommercialPublicProfile({
           />
 
           <PublicField
-            label="Nominee Aadhaar / ID"
-            value={profile.nominee_aadhaar_id || profile.nominee_aadhaar ? (String(profile.nominee_aadhaar_id || profile.nominee_aadhaar).length > 4 ? `•••• •••• ${String(profile.nominee_aadhaar_id || profile.nominee_aadhaar).slice(-4)}` : String(profile.nominee_aadhaar_id || profile.nominee_aadhaar)) : ""}
-            privateField
-          />
-
-          <PublicField
             label="Bank Proof"
             privateField
           />
@@ -1908,14 +1897,7 @@ export default function CommercialPublicProfile({
 
           <PublicField
             label="Bio"
-            value={
-              toText(profile.business_bio) ||
-              buildDefaultBio({
-                name: businessName,
-                plan: profile.selected_plan || "2999",
-                membershipType: "Commercial Member",
-              })
-            }
+            value={toText(profile.business_bio) || "Not Provided"}
           />
 
           <PublicField

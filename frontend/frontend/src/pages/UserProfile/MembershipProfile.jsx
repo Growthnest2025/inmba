@@ -1246,17 +1246,6 @@ export default function MembershipProfile({
 
             {
               key:
-                "occupation",
-
-              label:
-                "Occupation",
-
-              value:
-                safeProfile.occupation,
-            },
-
-            {
-              key:
                 "profession",
 
               label:

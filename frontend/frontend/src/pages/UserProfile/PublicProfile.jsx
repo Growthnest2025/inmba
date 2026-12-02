@@ -1168,10 +1168,6 @@ function ProfessionalPublicHero({
           </div>
         )}
 
-        <div className="h-role">
-          {occupation}
-        </div>
-
         {toText(
           profile.professional_bio ??
           profile.bio
@@ -3016,17 +3012,6 @@ function PublicSections({
             onFieldChange
           }
           rows={[
-            {
-              label:
-                "Occupation",
-
-              field:
-                "occupation",
-
-              value:
-                profile.occupation,
-            },
-
             {
               label:
                 "Profession",

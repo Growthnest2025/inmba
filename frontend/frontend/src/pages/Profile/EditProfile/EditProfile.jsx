@@ -1929,22 +1929,8 @@ export default function EditProfile() {
           <FormSection
             icon="fas fa-briefcase"
             title="Professional Information"
-            description="Update your occupation and professional details."
+            description="Update your professional details."
           >
-            <FormField
-              label="Occupation"
-              name="occupation"
-              value={
-                formData.occupation
-              }
-              onChange={
-                handleChange
-              }
-              error={
-                fieldErrors.occupation
-              }
-            />
-
             <FormField
               label="Profession"
               name="profession"
