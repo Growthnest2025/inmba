@@ -4,9 +4,11 @@
 
 .branches-page {
   width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
   background: var(--background-color, #f8fbf8);
-  padding-top: var(--page-top-offset, 160px);
-  overflow-x: hidden;
+  overflow-x: clip;
   font-size: 1rem;
 }
 
@@ -24,10 +26,14 @@
 ===================== */
 
 .branches-hero {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
   background: linear-gradient(135deg, var(--primary-dark), var(--primary));
-  padding: 64px 0 56px;
+  padding: calc(var(--navbar-height, 124px) + 40px) 0 56px;
   text-align: center;
   color: var(--white, #fff);
+  box-sizing: border-box;
 }
 
 .branches-eyebrow {
@@ -82,8 +88,11 @@
 ===================== */
 
 .branches-marquee-section {
+  width: 100%;
+  max-width: 100%;
   padding: 56px 0 60px;
   overflow: hidden;
+  overflow-x: clip;
 }
 
 .branches-marquee-section .section-heading {
@@ -95,13 +104,18 @@
   flex-direction: column;
   gap: 22px;
   width: 100%;
+  max-width: 100%;
   overflow: hidden;
+  overflow-x: clip;
 }
 
 .marquee-row {
   overflow: hidden;
+  overflow-x: clip;
   position: relative;
   width: 100%;
+  max-width: 100%;
+  contain: layout paint;
 }
 
 .marquee-track {
@@ -327,7 +341,7 @@
 
 @media (max-width: 991px) {
   .branches-hero {
-    padding: 52px 0 46px;
+    padding: calc(var(--navbar-height, 104px) + 32px) 0 46px;
   }
 
   .branches-marquee-section {
@@ -352,7 +366,7 @@
   }
 
   .branches-hero {
-    padding: 44px 0 38px;
+    padding: calc(var(--navbar-height, 104px) + 28px) 0 38px;
   }
 
   .branches-marquee-section {
