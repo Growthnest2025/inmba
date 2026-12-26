@@ -6509,6 +6509,8 @@ async function handleAdminPermanentDelete(request, db, cors, id) {
       await db.prepare(`DELETE FROM commercial_kyc WHERE member_id = ?`).bind(memberId).run().catch(() => {});
       await db.prepare(`DELETE FROM professional_kyc_progress WHERE member_id = ?`).bind(memberId).run().catch(() => {});
       await db.prepare(`DELETE FROM commercial_kyc_progress WHERE member_id = ?`).bind(memberId).run().catch(() => {});
+      await db.prepare(`DELETE FROM cash_payment_requests WHERE member_id = ?`).bind(memberId).run().catch(() => {});
+      await db.prepare(`DELETE FROM payment_audit_logs WHERE member_id = ?`).bind(memberId).run().catch(() => {});
     }
 
     // 3. Delete dependent rows referencing member login_id if present

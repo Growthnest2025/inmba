@@ -13,7 +13,10 @@ import {
 import {
   getAdminPaidUsers,
   getAdminUsers,
+  permanentDeleteAdminUser,
 } from "../../../services/admin.service";
+
+import { toast } from "react-toastify";
 
 import {
   getApiErrorMessage,
@@ -909,6 +912,36 @@ export default function AdminDashboard() {
       ]
     );
 
+  const [deletingMemberId, setDeletingMemberId] = useState(null);
+
+  const handlePermanentDeleteMember = async (member) => {
+    const id = member?.id;
+    if (!id || deletingMemberId) return;
+
+    const displayName = toText(
+      [member?.first_name, member?.last_name].filter(Boolean).join(" ") ||
+        member?.name ||
+        member?.login_id ||
+        `Member #${id}`
+    );
+
+    const confirmed = window.confirm(
+      `Are you sure you want to PERMANENTLY delete "${displayName}" (ID: ${member?.login_id || id})?\n\nThis action cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    setDeletingMemberId(id);
+    try {
+      const res = await permanentDeleteAdminUser(id);
+      toast.success(res?.message || `${displayName} permanently deleted.`);
+      await loadMembers();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, "Failed to permanently delete member."));
+    } finally {
+      setDeletingMemberId(null);
+    }
+  };
+
   /* =======================================================
      STATUS FILTER CHANGE
   ======================================================= */
@@ -1531,17 +1564,38 @@ export default function AdminDashboard() {
 
                           <td>
                             {member.id ? (
-                              <Link
-                                to={`/admin/member/${member.id}`}
-                                className="inmba-admin-member-view-button"
-                              >
-                                <i
-                                  className="fas fa-eye"
-                                  aria-hidden="true"
-                                ></i>
+                              <div className="inmba-admin-member-actions">
+                                <Link
+                                  to={`/admin/member/${member.id}`}
+                                  className="inmba-admin-member-view-button"
+                                >
+                                  <i
+                                    className="fas fa-eye"
+                                    aria-hidden="true"
+                                  ></i>
 
-                                View
-                              </Link>
+                                  View
+                                </Link>
+
+                                <button
+                                  type="button"
+                                  className="inmba-admin-member-delete-button"
+                                  onClick={() => handlePermanentDeleteMember(member)}
+                                  disabled={deletingMemberId === member.id}
+                                  title="Permanently delete member"
+                                >
+                                  <i
+                                    className={
+                                      deletingMemberId === member.id
+                                        ? "fas fa-spinner fa-spin"
+                                        : "fas fa-trash"
+                                    }
+                                    aria-hidden="true"
+                                  ></i>
+
+                                  {deletingMemberId === member.id ? "Deleting..." : "Delete"}
+                                </button>
+                              </div>
                             ) : (
                               <span className="inmba-admin-no-referrer">
                                 —

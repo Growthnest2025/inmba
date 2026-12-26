@@ -1482,6 +1482,42 @@
     color 0.2s ease;
 }
 
+.inmba-admin-member-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.inmba-admin-member-delete-button {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 1px solid #f1b7b7;
+  border-radius: 8px;
+  color: #b91c1c;
+  background: #fff5f5;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.inmba-admin-member-delete-button:hover:not(:disabled) {
+  color: #ffffff;
+  background: #dc2626;
+  border-color: #dc2626;
+}
+
+.inmba-admin-member-delete-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .inmba-admin-member-view-button:hover {
   color: #ffffff;
 
