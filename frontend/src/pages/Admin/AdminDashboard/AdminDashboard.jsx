@@ -7,10 +7,12 @@ import React, {
 
 import {
   Link,
+  useNavigate,
   useSearchParams,
 } from "react-router-dom";
 
 import {
+  accessMemberWithoutPassword,
   changeAdminMemberType,
   getAdminPaidUsers,
   getAdminUsers,
@@ -913,10 +915,68 @@ export default function AdminDashboard() {
       ]
     );
 
+  const navigate = useNavigate();
   const [deletingMemberId, setDeletingMemberId] = useState(null);
   const [accessModalMember, setAccessModalMember] = useState(null);
   const [selectedNewType, setSelectedNewType] = useState("Civilian Member");
   const [changingType, setChangingType] = useState(false);
+  const [impersonating, setImpersonating] = useState(false);
+
+  const handleOpenMemberWithoutPassword = async () => {
+    if (!accessModalMember?.id || impersonating) return;
+    setImpersonating(true);
+    try {
+      const res = await accessMemberWithoutPassword(accessModalMember.id);
+      const targetMember = res?.member || accessModalMember;
+      const loginId = toText(targetMember?.login_id || targetMember?.id);
+      const mType = toText(targetMember?.membership_type).toLowerCase();
+
+      // Clear stale role keys while keeping inmba_admin_token intact!
+      try {
+        sessionStorage.removeItem("commercial_login_id");
+        sessionStorage.removeItem("inmba_commercial_login_id");
+        sessionStorage.removeItem("inmba_professional_login_id");
+        localStorage.removeItem("commercial_login_id");
+        localStorage.removeItem("inmba_commercial_login_id");
+      } catch {}
+
+      if (res?.token) {
+        try {
+          sessionStorage.setItem("inmba_auth_token", res.token);
+          sessionStorage.setItem("inmba_session_token", res.token);
+          localStorage.setItem("inmba_auth_token", res.token);
+          localStorage.setItem("inmba_session_token", res.token);
+        } catch {}
+      }
+
+      if (loginId) {
+        try {
+          sessionStorage.setItem("inmba_member_login_id", loginId);
+          localStorage.setItem("inmba_member_login_id", loginId);
+          sessionStorage.setItem("inmba_login_id", loginId);
+          localStorage.setItem("inmba_login_id", loginId);
+
+          if (mType.includes("commercial")) {
+            sessionStorage.setItem("commercial_login_id", loginId);
+            localStorage.setItem("commercial_login_id", loginId);
+            sessionStorage.setItem("inmba_commercial_login_id", loginId);
+            localStorage.setItem("inmba_commercial_login_id", loginId);
+          } else if (mType.includes("professional")) {
+            sessionStorage.setItem("inmba_professional_login_id", loginId);
+          }
+        } catch {}
+      }
+
+      window.dispatchEvent(new Event("auth-change"));
+      toast.success(`Opened ${loginId}'s account.`);
+      setAccessModalMember(null);
+      navigate(res?.redirectTo || "/dashboard", { state: { loginId } });
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, "Unable to access member account."));
+    } finally {
+      setImpersonating(false);
+    }
+  };
 
   const openAccessModal = (member) => {
     const current = toText(member?.membership_type, "Civilian Member");
@@ -1851,6 +1911,29 @@ export default function AdminDashboard() {
               Login ID &amp; password and automatically open their new dashboard
               on next login.
             </p>
+
+            <div className="inmba-admin-access-divider">
+              <span>OR ACCESS ACCOUNT DIRECTLY</span>
+            </div>
+
+            <button
+              type="button"
+              className="inmba-admin-access-impersonate"
+              onClick={handleOpenMemberWithoutPassword}
+              disabled={impersonating || changingType}
+            >
+              <i
+                className={
+                  impersonating
+                    ? "fas fa-spinner fa-spin"
+                    : "fas fa-arrow-up-right-from-square"
+                }
+                aria-hidden="true"
+              />
+              {impersonating
+                ? "Opening Member Account..."
+                : "Access Member Account (No Password)"}
+            </button>
 
             <div className="inmba-admin-access-actions">
               <button

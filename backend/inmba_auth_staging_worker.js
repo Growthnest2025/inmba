@@ -6299,6 +6299,107 @@ async function handleAdminEditUser(request, db, cors, id) {
   }
 }
 
+async function handleAdminAccessMember(request, db, cors, id) {
+  const currentAdmin = await getCurrentAdmin(request, db);
+  if (!currentAdmin) {
+    return json({
+      success: false,
+      statusCode: 401,
+      message: "Unauthorized. Admin authentication required.",
+    }, 401, cors);
+  }
+
+  const member = await db.prepare(`
+    SELECT ${MEMBER_FIELDS}
+    FROM kyc_members
+    WHERE (id = ? OR login_id = ?)
+      AND is_deleted = 0
+  `).bind(id, id).first();
+
+  if (!member) {
+    return json({
+      success: false,
+      statusCode: 404,
+      message: "Active member not found.",
+    }, 404, cors);
+  }
+
+  const token = randomToken();
+  const now = Math.floor(Date.now() / 1000);
+  const expiresAt = now + SESSION_SECONDS;
+
+  await db.prepare(`
+    INSERT INTO worker_auth_sessions (token_hash, member_id, expires_at)
+    VALUES (?, ?, ?)
+  `).bind(await sha256(token), member.id, expiresAt).run();
+
+  const mType = String(member.membership_type || "").toLowerCase();
+  let redirectTo = "/dashboard";
+  if (mType.includes("commercial")) {
+    redirectTo = "/commercial/dashboard";
+  } else if (mType.includes("professional")) {
+    redirectTo = "/professional-dashboard";
+  } else if (mType.includes("civilian")) {
+    redirectTo = "/dashboard";
+  } else if (String(member.login_id || "").toUpperCase().startsWith("COM")) {
+    redirectTo = "/commercial/dashboard";
+  } else if (String(member.login_id || "").toUpperCase().startsWith("PRO")) {
+    redirectTo = "/professional-dashboard";
+  }
+
+  // Audit log (best effort)
+  try {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS payment_audit_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        request_id INTEGER,
+        member_id INTEGER,
+        login_id TEXT,
+        action TEXT NOT NULL,
+        old_status TEXT,
+        new_status TEXT,
+        payment_method TEXT,
+        amount REAL,
+        admin_id INTEGER,
+        admin_username TEXT,
+        remarks TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )
+    `).run();
+    await db.prepare(`
+      INSERT INTO payment_audit_logs (
+        request_id, member_id, login_id, action, old_status, new_status,
+        payment_method, amount, admin_id, admin_username, remarks, created_at
+      ) VALUES (NULL, ?, ?, 'ADMIN_ACCESS_MEMBER_ACCOUNT', ?, ?, 'admin', NULL, ?, ?, ?, datetime('now'))
+    `).bind(
+      member.id,
+      member.login_id || "",
+      member.membership_type || "",
+      redirectTo,
+      currentAdmin.id,
+      currentAdmin.username || currentAdmin.email || "Admin",
+      "Admin accessed member account without password."
+    ).run();
+  } catch (err) {
+    console.warn("admin access audit log warning:", err?.message || err);
+  }
+
+  // Return token in JSON only (do NOT overwrite admin cookie)
+  return json({
+    success: true,
+    statusCode: 200,
+    message: "Member access session created.",
+    token,
+    member: safeMember(member),
+    redirectTo,
+    data: {
+      token,
+      member: safeMember(member),
+      redirectTo,
+    },
+  }, 200, cors);
+}
+
 async function handleAdminChangeMembershipType(request, db, cors, id) {
   const currentAdmin = await getCurrentAdmin(request, db);
   if (!currentAdmin) {
@@ -7997,6 +8098,11 @@ async function handleAdminRejectCashPayment(request, db, cors, requestId) {
 
       if (adminUserMatch && method === "GET") {
         return await handleGetAdminUser(request, db, cors, adminUserMatch[1]);
+      }
+
+      const adminAccessMemberMatch = path.match(/^\/(?:api\/)?admin\/(?:members|member|user)\/([a-zA-Z0-9_-]+)\/access-login$/);
+      if (adminAccessMemberMatch && method === "POST") {
+        return await handleAdminAccessMember(request, db, cors, adminAccessMemberMatch[1]);
       }
 
       const adminMemberTypeMatch = path.match(/^\/(?:api\/)?admin\/(?:members|member|user)\/([a-zA-Z0-9_-]+)\/membership-type$/);

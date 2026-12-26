@@ -1893,3 +1893,48 @@ export const changeAdminMemberType = async (userId, membershipType) => {
     throw new Error(msg);
   }
 };
+
+/* =========================================================
+   ADMIN ACCESS MEMBER ACCOUNT (NO PASSWORD)
+========================================================= */
+
+export const accessMemberWithoutPassword = async (userId) => {
+  const id = toText(userId);
+  if (!id) throw new Error("Member ID is required.");
+
+  try {
+    const response = await rootAdminApi.post(
+      `/api/admin/members/${encodeURIComponent(id)}/access-login`,
+      {},
+      {
+        headers: {
+          "X-Requested-With": "XMLHttpRequest",
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+      }
+    );
+
+    const data = asObject(response.data);
+    if (data.status === "error" || data.success === false) {
+      throw new Error(
+        toText(data.message ?? data.error, "Unable to access member account.")
+      );
+    }
+
+    return {
+      success: true,
+      token: toText(data.token || data.data?.token),
+      member: data.member || data.data?.member || null,
+      redirectTo: toText(data.redirectTo || data.data?.redirectTo, "/dashboard"),
+      message: toText(data.message, "Member access session created."),
+    };
+  } catch (error) {
+    const msg =
+      error?.response?.data?.message ||
+      error?.response?.data?.error ||
+      error?.message ||
+      "Unable to access member account.";
+    throw new Error(msg);
+  }
+};
