@@ -712,3 +712,226 @@
   .inmba-admin-call-button:hover,
   .inmba-admin-whatsapp-button:hover { transform: none; }
 }
+
+/* =========================================================
+   UNIFIED SINGLE LOGIN FORM
+========================================================= */
+
+.inmba-unified-login-card {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.inmba-unified-login-body {
+  max-width: 440px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 26px 0 18px;
+  text-align: center;
+}
+
+.inmba-unified-login-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #eaf6ec;
+  color: #0f4d0f;
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin-bottom: 14px;
+}
+
+.inmba-unified-login-title {
+  margin: 0 0 8px;
+  font-size: clamp(1.7rem, 3vw, 2.2rem);
+  font-weight: 800;
+  color: #082f0b;
+}
+
+.inmba-unified-login-subtitle {
+  margin: 0 0 22px;
+  font-size: 0.92rem;
+  color: #556358;
+  line-height: 1.55;
+}
+
+.inmba-unified-login-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  font-size: 0.86rem;
+  text-align: left;
+}
+
+.inmba-unified-login-error i {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.inmba-unified-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  text-align: left;
+}
+
+.inmba-unified-field label {
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #17301d;
+  margin-bottom: 6px;
+}
+
+.inmba-unified-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.inmba-unified-label-row label {
+  margin-bottom: 0;
+}
+
+.inmba-unified-forgot {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #0f4d0f;
+  text-decoration: none;
+}
+
+.inmba-unified-forgot:hover {
+  text-decoration: underline;
+}
+
+.inmba-unified-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.inmba-unified-input-wrap > i {
+  position: absolute;
+  left: 14px;
+  color: #0f4d0f;
+  font-size: 0.95rem;
+  pointer-events: none;
+}
+
+.inmba-unified-input-wrap input {
+  width: 100%;
+  border: 1.5px solid #cbd9cd;
+  border-radius: 12px;
+  padding: 12px 44px 12px 42px;
+  font-size: 0.95rem;
+  font-family: inherit;
+  color: #17301d;
+  background: #ffffff;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  box-sizing: border-box;
+}
+
+.inmba-unified-input-wrap input:focus {
+  border-color: #0f4d0f;
+  box-shadow: 0 0 0 3px rgba(15, 77, 15, 0.12);
+}
+
+.inmba-unified-eye {
+  position: absolute;
+  right: 10px;
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  padding: 6px;
+  cursor: pointer;
+}
+
+.inmba-unified-eye:hover {
+  color: #0f4d0f;
+}
+
+.inmba-unified-submit {
+  width: 100%;
+  border: none;
+  border-radius: 12px;
+  padding: 13px 20px;
+  margin-top: 4px;
+  background: linear-gradient(135deg, #0f4d0f 0%, #1b6f23 100%);
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: 0 10px 22px rgba(15, 77, 15, 0.22);
+  transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.inmba-unified-submit:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 26px rgba(15, 77, 15, 0.28);
+}
+
+.inmba-unified-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.inmba-unified-register-row {
+  margin-top: 18px;
+  font-size: 0.88rem;
+  color: #4b5563;
+}
+
+.inmba-unified-register-row a {
+  color: #0f4d0f;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.inmba-unified-register-row a:hover {
+  text-decoration: underline;
+}
+
+.inmba-unified-login-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding-top: 16px;
+  margin-top: 10px;
+  border-top: 1px solid #e5eee6;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #3f5743;
+}
+
+.inmba-unified-login-footer span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.inmba-unified-login-footer i {
+  color: #0f4d0f;
+}
+
+@media (max-width: 575px) {
+  .inmba-unified-login-body {
+    padding: 18px 0 12px;
+  }
+}
