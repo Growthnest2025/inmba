@@ -6299,6 +6299,115 @@ async function handleAdminEditUser(request, db, cors, id) {
   }
 }
 
+async function handleAdminChangeMembershipType(request, db, cors, id) {
+  const currentAdmin = await getCurrentAdmin(request, db);
+  if (!currentAdmin) {
+    return json({
+      success: false,
+      statusCode: 401,
+      message: "Unauthorized. Admin authentication required.",
+    }, 401, cors);
+  }
+
+  const input = await parseRequestBody(request);
+  const rawType = String(input.membership_type || input.membershipType || "").trim().toLowerCase();
+
+  let targetType = "";
+  if (rawType.includes("civilian")) {
+    targetType = "Civilian Member";
+  } else if (rawType.includes("commercial")) {
+    targetType = "Commercial Member";
+  } else if (rawType.includes("professional")) {
+    targetType = "Professional Member";
+  } else {
+    return json({
+      success: false,
+      statusCode: 400,
+      message: "Invalid membership type. Allowed: Civilian Member, Commercial Member, Professional Member.",
+    }, 400, cors);
+  }
+
+  const member = await db.prepare(
+    "SELECT id, login_id, first_name, last_name, membership_type FROM kyc_members WHERE id = ? OR login_id = ?"
+  ).bind(id, id).first();
+
+  if (!member) {
+    return json({
+      success: false,
+      statusCode: 404,
+      message: "Member not found.",
+    }, 404, cors);
+  }
+
+  const oldType = member.membership_type || "Civilian Member";
+  if (oldType.toLowerCase() === targetType.toLowerCase()) {
+    return json({
+      success: false,
+      statusCode: 400,
+      message: `Member is already a ${targetType}.`,
+    }, 400, cors);
+  }
+
+  await db.prepare(`
+    UPDATE kyc_members
+    SET membership_type = ?,
+        updated_at = datetime('now')
+    WHERE id = ?
+  `).bind(targetType, member.id).run();
+
+  // Invalidate existing sessions so the member reloads fresh dashboard access on next login
+  await db.prepare("DELETE FROM worker_auth_sessions WHERE member_id = ?").bind(member.id).run().catch(() => {});
+
+  // Audit log (best effort)
+  try {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS payment_audit_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        request_id INTEGER,
+        member_id INTEGER,
+        login_id TEXT,
+        action TEXT NOT NULL,
+        old_status TEXT,
+        new_status TEXT,
+        payment_method TEXT,
+        amount REAL,
+        admin_id INTEGER,
+        admin_username TEXT,
+        remarks TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )
+    `).run();
+    await db.prepare(`
+      INSERT INTO payment_audit_logs (
+        request_id, member_id, login_id, action, old_status, new_status,
+        payment_method, amount, admin_id, admin_username, remarks, created_at
+      ) VALUES (NULL, ?, ?, 'CHANGE_MEMBERSHIP_TYPE', ?, ?, 'admin', NULL, ?, ?, ?, datetime('now'))
+    `).bind(
+      member.id,
+      member.login_id || "",
+      oldType,
+      targetType,
+      currentAdmin.id,
+      currentAdmin.username || currentAdmin.email || "Admin",
+      `Changed membership access from ${oldType} to ${targetType}.`
+    ).run();
+  } catch (err) {
+    console.warn("membership-type audit log warning:", err?.message || err);
+  }
+
+  return json({
+    success: true,
+    statusCode: 200,
+    message: `Membership changed from ${oldType} to ${targetType}.`,
+    data: {
+      id: member.id,
+      login_id: member.login_id,
+      old_membership_type: oldType,
+      membership_type: targetType,
+    },
+  }, 200, cors);
+}
+
 async function handleAdminVerifyMember(request, db, cors, id) {
   try {
     const input = await parseRequestBody(request);
@@ -7888,6 +7997,11 @@ async function handleAdminRejectCashPayment(request, db, cors, requestId) {
 
       if (adminUserMatch && method === "GET") {
         return await handleGetAdminUser(request, db, cors, adminUserMatch[1]);
+      }
+
+      const adminMemberTypeMatch = path.match(/^\/(?:api\/)?admin\/(?:members|member|user)\/([a-zA-Z0-9_-]+)\/membership-type$/);
+      if (adminMemberTypeMatch && (method === "POST" || method === "PATCH" || method === "PUT")) {
+        return await handleAdminChangeMembershipType(request, db, cors, adminMemberTypeMatch[1]);
       }
 
       const adminVerifyMatch = path.match(/^\/(?:api\/)?admin_verify\/([a-zA-Z0-9_-]+)$/) ||

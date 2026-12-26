@@ -65,14 +65,18 @@ export default function Navbar() {
   const { initializing, isMemberAuthenticated, member, memberLogout } =
     useAuth();
 
-  const memberDashboardPath =
-    member?.membership_type?.toLowerCase()?.includes("professional") ||
-    sessionStorage.getItem("inmba_professional_login_id")
-      ? "/professional-dashboard"
-      : member?.membership_type?.toLowerCase()?.includes("commercial") ||
-        sessionStorage.getItem("inmba_commercial_login_id")
-      ? "/commercial/dashboard"
-      : "/dashboard";
+  const navMemberType = String(member?.membership_type || "").toLowerCase();
+  const memberDashboardPath = navMemberType.includes("professional")
+    ? "/professional-dashboard"
+    : navMemberType.includes("commercial")
+    ? "/commercial/dashboard"
+    : navMemberType.includes("civilian")
+    ? "/dashboard"
+    : sessionStorage.getItem("inmba_professional_login_id")
+    ? "/professional-dashboard"
+    : sessionStorage.getItem("inmba_commercial_login_id")
+    ? "/commercial/dashboard"
+    : "/dashboard";
 
   const [isScrolled, setIsScrolled] = useState(false);
 

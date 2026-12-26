@@ -1848,3 +1848,48 @@ const adminService = {
 
 // Correct
 export default adminService;
+
+/* =========================================================
+   ADMIN CHANGE MEMBERSHIP TYPE (ACCESS CONTROL)
+========================================================= */
+
+export const changeAdminMemberType = async (userId, membershipType) => {
+  const id = toText(userId);
+  const targetType = toText(membershipType);
+  if (!id) throw new Error("Member ID is required.");
+  if (!targetType) throw new Error("Target membership type is required.");
+
+  try {
+    const response = await rootAdminApi.post(
+      `/api/admin/members/${encodeURIComponent(id)}/membership-type`,
+      { membership_type: targetType },
+      {
+        headers: {
+          "X-Requested-With": "XMLHttpRequest",
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+      }
+    );
+
+    const data = asObject(response.data);
+    if (data.status === "error" || data.success === false) {
+      throw new Error(
+        toText(data.message ?? data.error, "Unable to change membership type.")
+      );
+    }
+
+    return {
+      success: true,
+      message: toText(data.message, "Membership type updated successfully."),
+      data: data.data || null,
+    };
+  } catch (error) {
+    const msg =
+      error?.response?.data?.message ||
+      error?.response?.data?.error ||
+      error?.message ||
+      "Unable to change membership type.";
+    throw new Error(msg);
+  }
+};

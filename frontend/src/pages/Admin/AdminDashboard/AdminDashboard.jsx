@@ -11,6 +11,7 @@ import {
 } from "react-router-dom";
 
 import {
+  changeAdminMemberType,
   getAdminPaidUsers,
   getAdminUsers,
   permanentDeleteAdminUser,
@@ -913,6 +914,35 @@ export default function AdminDashboard() {
     );
 
   const [deletingMemberId, setDeletingMemberId] = useState(null);
+  const [accessModalMember, setAccessModalMember] = useState(null);
+  const [selectedNewType, setSelectedNewType] = useState("Civilian Member");
+  const [changingType, setChangingType] = useState(false);
+
+  const openAccessModal = (member) => {
+    const current = toText(member?.membership_type, "Civilian Member");
+    const defaultNext = current.toLowerCase().includes("professional")
+      ? "Civilian Member"
+      : current.toLowerCase().includes("commercial")
+      ? "Civilian Member"
+      : "Professional Member";
+    setSelectedNewType(defaultNext);
+    setAccessModalMember(member);
+  };
+
+  const handleConfirmChangeType = async () => {
+    if (!accessModalMember?.id || changingType) return;
+    setChangingType(true);
+    try {
+      const res = await changeAdminMemberType(accessModalMember.id, selectedNewType);
+      toast.success(res?.message || "Membership type updated successfully.");
+      setAccessModalMember(null);
+      await loadMembers();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, "Failed to change membership type."));
+    } finally {
+      setChangingType(false);
+    }
+  };
 
   const handlePermanentDeleteMember = async (member) => {
     const id = member?.id;
@@ -1579,6 +1609,20 @@ export default function AdminDashboard() {
 
                                 <button
                                   type="button"
+                                  className="inmba-admin-member-access-button"
+                                  onClick={() => openAccessModal(member)}
+                                  title="Change membership access type"
+                                >
+                                  <i
+                                    className="fas fa-right-left"
+                                    aria-hidden="true"
+                                  ></i>
+
+                                  Access
+                                </button>
+
+                                <button
+                                  type="button"
                                   className="inmba-admin-member-delete-button"
                                   onClick={() => handlePermanentDeleteMember(member)}
                                   disabled={deletingMemberId === member.id}
@@ -1751,6 +1795,84 @@ export default function AdminDashboard() {
 
       {/* Cash Payment Verification Section */}
       <CashPaymentVerification />
+
+      {/* Admin Change Membership Access Modal */}
+      {accessModalMember && (
+        <div
+          className="inmba-admin-access-backdrop"
+          onClick={() => {
+            if (!changingType) setAccessModalMember(null);
+          }}
+        >
+          <div
+            className="inmba-admin-access-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3>
+              <i className="fas fa-right-left" aria-hidden="true" /> Change
+              Membership Access
+            </h3>
+            <p className="inmba-admin-access-desc">
+              Switch{" "}
+              <strong>
+                {[accessModalMember.first_name, accessModalMember.last_name]
+                  .filter(Boolean)
+                  .join(" ") || accessModalMember.name || "Member"}
+              </strong>{" "}
+              (ID: <strong>{accessModalMember.login_id || accessModalMember.id}</strong>)
+              from{" "}
+              <strong>
+                {accessModalMember.membership_type || "Civilian Member"}
+              </strong>{" "}
+              to another membership type.
+            </p>
+
+            <label
+              htmlFor="admin-change-membership-select"
+              className="inmba-admin-access-label"
+            >
+              Select New Membership Type
+            </label>
+            <select
+              id="admin-change-membership-select"
+              className="inmba-admin-access-select"
+              value={selectedNewType}
+              onChange={(e) => setSelectedNewType(e.target.value)}
+              disabled={changingType}
+            >
+              <option value="Civilian Member">Civilian Member</option>
+              <option value="Commercial Member">Commercial Member</option>
+              <option value="Professional Member">Professional Member</option>
+            </select>
+
+            <p className="inmba-admin-access-note">
+              <i className="fas fa-circle-info" aria-hidden="true" /> Only an
+              INMBA Admin can perform this change. The member will keep the same
+              Login ID &amp; password and automatically open their new dashboard
+              on next login.
+            </p>
+
+            <div className="inmba-admin-access-actions">
+              <button
+                type="button"
+                className="inmba-admin-access-cancel"
+                onClick={() => setAccessModalMember(null)}
+                disabled={changingType}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="inmba-admin-access-confirm"
+                onClick={handleConfirmChangeType}
+                disabled={changingType}
+              >
+                {changingType ? "Updating..." : "Update Access"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

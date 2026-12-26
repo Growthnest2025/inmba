@@ -1489,6 +1489,133 @@
   flex-wrap: nowrap;
 }
 
+.inmba-admin-member-access-button {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  color: #1d4ed8;
+  background: #eff6ff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.inmba-admin-member-access-button:hover {
+  color: #ffffff;
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
+.inmba-admin-access-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 28, 11, 0.55);
+  z-index: 2100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.inmba-admin-access-modal {
+  background: #ffffff;
+  border-radius: 16px;
+  width: 100%;
+  max-width: 460px;
+  padding: 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+}
+
+.inmba-admin-access-modal h3 {
+  margin: 0 0 10px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0f4d0f;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inmba-admin-access-desc {
+  margin: 0 0 16px;
+  font-size: 0.9rem;
+  color: #374151;
+  line-height: 1.5;
+}
+
+.inmba-admin-access-label {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #17301d;
+  margin-bottom: 6px;
+}
+
+.inmba-admin-access-select {
+  width: 100%;
+  border: 1.5px solid #cbd9cd;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.95rem;
+  font-family: inherit;
+  margin-bottom: 12px;
+  outline: none;
+}
+
+.inmba-admin-access-select:focus {
+  border-color: #0f4d0f;
+}
+
+.inmba-admin-access-note {
+  background: #f6fbf6;
+  border: 1px solid #d1e2cf;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  color: #1f3a22;
+  margin: 0 0 18px;
+  line-height: 1.45;
+}
+
+.inmba-admin-access-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.inmba-admin-access-cancel,
+.inmba-admin-access-confirm {
+  border: none;
+  border-radius: 10px;
+  padding: 9px 18px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.inmba-admin-access-cancel {
+  background: #f1f5f9;
+  color: #334155;
+}
+
+.inmba-admin-access-confirm {
+  background: #0f4d0f;
+  color: #ffffff;
+}
+
+.inmba-admin-access-confirm:disabled,
+.inmba-admin-access-cancel:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .inmba-admin-member-delete-button {
   min-height: 32px;
   display: inline-flex;

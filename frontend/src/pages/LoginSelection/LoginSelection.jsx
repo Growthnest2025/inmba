@@ -105,15 +105,14 @@ export default function LoginSelection() {
       const mType = toText(member?.membership_type || member?.membershipType).toLowerCase();
       const upperId = effectiveLoginId.toUpperCase();
 
-      const isCommercial =
-        upperId.startsWith("COM") ||
-        ["commercial", "commercial member", "commercial membership"].includes(mType) ||
-        mType.includes("commercial");
+      // Prefer explicit DB membership_type (so admin membership switches work even with old ID prefix)
+      const isCommercial = mType
+        ? mType.includes("commercial")
+        : upperId.startsWith("COM");
 
-      const isProfessional =
-        upperId.startsWith("PRO") ||
-        ["professional", "professional member", "professional membership"].includes(mType) ||
-        mType.includes("professional");
+      const isProfessional = mType
+        ? mType.includes("professional")
+        : upperId.startsWith("PRO");
 
       const paymentStatus = toText(
         member?.payment_status ?? member?.paymentStatus
