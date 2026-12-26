@@ -21,6 +21,7 @@ import "./ProfessionalPayment.css";
 import { toText, asObject } from "../../utils/commonHelpers";
 import PaymentDetailsCard from "../../components/PaymentDetailsCard/PaymentDetailsCard";
 import RazorpayCard from "../../components/RazorpayCheckout/RazorpayCard";
+import CashPaymentCard from "../../components/CashPayment/CashPaymentCard";
 
 /* =========================================================
    PAYMENT CONSTANTS
@@ -2099,6 +2100,20 @@ export default function ProfessionalPayment() {
                 }}
                 transactionId={transactionId}
                 disabled={submitting || !paymentAmount}
+              />
+
+              {/* DIVIDER: OR PAY BY CASH */}
+              <div className="inmba-payment-section-divider">
+                <span className="inmba-payment-section-divider-text">
+                  OR PAY BY CASH (MANUAL ADMIN VERIFICATION)
+                </span>
+              </div>
+
+              {/* 3. CASH PAYMENT REQUEST */}
+              <CashPaymentCard
+                amount={paymentAmount || 299}
+                planName={planName || "Professional Membership"}
+                disabled={submitting}
               />
 
               {/* =========================================

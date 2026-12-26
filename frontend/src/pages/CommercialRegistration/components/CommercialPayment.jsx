@@ -18,6 +18,7 @@ import api, { BACKEND_URL } from "../../../api/api";
 import { useAuth } from "../../../context/AuthContext";
 import PaymentDetailsCard from "../../../components/PaymentDetailsCard/PaymentDetailsCard";
 import RazorpayCard from "../../../components/RazorpayCheckout/RazorpayCard";
+import CashPaymentCard from "../../../components/CashPayment/CashPaymentCard";
 import "./CommercialPayment.css";
 
 /* =========================================================
@@ -839,6 +840,21 @@ export default function CommercialPayment() {
               }}
               transactionId={formData.transaction_id}
               disabled={submitting || isApproved || !Number(selectedPlan.amount)}
+            />
+
+            {/* DIVIDER: OR PAY BY CASH */}
+            <div className="commercial-payment-section-divider">
+              <span className="commercial-payment-section-divider-text">
+                OR PAY BY CASH (MANUAL ADMIN VERIFICATION)
+              </span>
+            </div>
+
+            {/* CASH PAYMENT REQUEST */}
+            <CashPaymentCard
+              amount={selectedPlan.amount || 299}
+              planName={selectedPlan.name || "Commercial Membership"}
+              planId={selectedPlan.id || "basic"}
+              disabled={submitting || isApproved}
             />
 
             {/* DISCLAIMER BOX */}

@@ -21,6 +21,7 @@ import {
 
 import "./AdminDashboard.css";
 import { toText } from "../../../utils/commonHelpers";
+import CashPaymentVerification from "../../../components/admin/CashPaymentVerification/CashPaymentVerification";
 
 /* =========================================================
    FILTER CONFIG
@@ -1693,6 +1694,9 @@ export default function AdminDashboard() {
             </footer>
           )}
       </article>
+
+      {/* Cash Payment Verification Section */}
+      <CashPaymentVerification />
     </section>
   );
 }

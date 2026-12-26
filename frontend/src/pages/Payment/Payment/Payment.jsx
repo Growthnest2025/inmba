@@ -39,6 +39,7 @@ import "./Payment.css";
 import { toText, asObject, toNumber } from "../../../utils/commonHelpers";
 import PaymentDetailsCard from "../../../components/PaymentDetailsCard/PaymentDetailsCard";
 import RazorpayCard from "../../../components/RazorpayCheckout/RazorpayCard";
+import CashPaymentCard from "../../../components/CashPayment/CashPaymentCard";
 
 /* =========================
    FORM INITIAL STATE
@@ -2301,6 +2302,27 @@ export default function Payment() {
               }}
               transactionId={formData.transaction_id}
               disabled={submitting || isApproved || !Number(formData.amount)}
+            />
+
+            {/* DIVIDER: OR PAY BY CASH */}
+            <div className="inmba-payment-section-divider">
+              <span className="inmba-payment-section-divider-text">
+                OR PAY BY CASH (MANUAL ADMIN VERIFICATION)
+              </span>
+            </div>
+
+            {/* 3. CASH PAYMENT REQUEST */}
+            <CashPaymentCard
+              amount={formData.amount || 299}
+              planName={`INMBA Membership - ${formData.subscription_year || 1} Year`}
+              subscriptionYear={formData.subscription_year || "1"}
+              disabled={submitting || isApproved}
+              onSubmitted={(res) => {
+                toast.success(
+                  res?.message ||
+                    "Your cash payment request has been submitted successfully. Your payment will be verified by the INMBA admin."
+                );
+              }}
             />
 
             {/* DISCLAIMER */}

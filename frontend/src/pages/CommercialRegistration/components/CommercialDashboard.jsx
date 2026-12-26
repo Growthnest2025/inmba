@@ -21,6 +21,7 @@ import {
 import {
   useAuth,
 } from "../../../context/AuthContext";
+import CashPaymentStatusBanner from "../../../components/CashPayment/CashPaymentStatusBanner";
 
 import {
   getMemberDashboard,
@@ -1241,6 +1242,7 @@ const backendAmount =
     <main className="commercial-dashboard-page">
 
       <div className="commercial-dashboard-container">
+        <CashPaymentStatusBanner />
 
 
         {/* =================================================

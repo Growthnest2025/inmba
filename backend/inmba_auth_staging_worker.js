@@ -7104,6 +7104,650 @@ async function handleRazorpayGetKey(request, env, cors) {
   }, 200, cors);
 }
 
+/* =========================================================
+   CASH PAYMENT WITH ADMIN VERIFICATION HANDLERS
+========================================================= */
+
+let _cashPaymentSchemaReady = false;
+async function ensureCashPaymentSchema(db) {
+  if (_cashPaymentSchemaReady) return;
+  try {
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS cash_payment_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        member_id INTEGER NOT NULL,
+        login_id TEXT,
+        user_name TEXT,
+        membership_type TEXT,
+        plan_name TEXT,
+        payment_method TEXT NOT NULL DEFAULT 'cash',
+        payment_status TEXT NOT NULL DEFAULT 'pending',
+        amount REAL NOT NULL,
+        notes TEXT,
+        verified_by INTEGER,
+        verified_by_name TEXT,
+        verified_at TEXT,
+        admin_remarks TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )
+    `).run();
+    await db.prepare(`
+      CREATE TABLE IF NOT EXISTS payment_audit_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        request_id INTEGER,
+        member_id INTEGER,
+        login_id TEXT,
+        action TEXT NOT NULL,
+        old_status TEXT,
+        new_status TEXT,
+        payment_method TEXT,
+        amount REAL,
+        admin_id INTEGER,
+        admin_username TEXT,
+        remarks TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )
+    `).run();
+    _cashPaymentSchemaReady = true;
+  } catch (err) {
+    console.warn("ensureCashPaymentSchema warning:", err?.message || err);
+  }
+}
+
+async function logPaymentAudit(db, entry) {
+  try {
+    await db.prepare(`
+      INSERT INTO payment_audit_logs (
+        request_id, member_id, login_id, action, old_status, new_status,
+        payment_method, amount, admin_id, admin_username, remarks, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+    `).bind(
+      entry.request_id || null,
+      entry.member_id || null,
+      entry.login_id || null,
+      entry.action || "UPDATE",
+      entry.old_status || null,
+      entry.new_status || null,
+      entry.payment_method || "cash",
+      entry.amount != null ? Number(entry.amount) : null,
+      entry.admin_id || null,
+      entry.admin_username || null,
+      entry.remarks || null
+    ).run();
+  } catch (err) {
+    console.warn("logPaymentAudit warning:", err?.message || err);
+  }
+}
+
+const ALLOWED_PLAN_AMOUNTS = new Set([299, 598, 897, 1500, 2999, 5998, 8997]);
+
+async function resolveServerCashAmount(db, member, input = {}) {
+  let amount = 0;
+  let planName = String(input.plan_name || input.planName || "").trim();
+
+  // 1. Check civilian selected_plan
+  try {
+    const civ = await db.prepare("SELECT selected_plan FROM civilian_full_kyc WHERE member_id = ?").bind(member.id).first();
+    if (civ && civ.selected_plan) {
+      const parsed = Number(String(civ.selected_plan).replace(/[^\d.]/g, ""));
+      if (parsed > 0 && ALLOWED_PLAN_AMOUNTS.has(parsed)) {
+        amount = parsed;
+        if (!planName) planName = parsed >= 2999 ? "Royalty Membership" : "Network Membership";
+      }
+    }
+  } catch {}
+
+  // 2. Check commercial_payments latest plan
+  if (!amount && member.login_id) {
+    try {
+      const cp = await db.prepare("SELECT plan_id, plan_name, amount FROM commercial_payments WHERE login_id = ? ORDER BY id DESC LIMIT 1").bind(member.login_id).first();
+      if (cp) {
+        const cpAmt = Number(cp.amount || 0);
+        if (cpAmt > 0 && ALLOWED_PLAN_AMOUNTS.has(cpAmt)) {
+          amount = cpAmt;
+        } else if (String(cp.plan_id || "").toLowerCase().includes("upgrade")) {
+          amount = 2999;
+        } else {
+          amount = 299;
+        }
+        if (!planName && cp.plan_name) planName = cp.plan_name;
+      }
+    } catch {}
+  }
+
+  // 3. Check subscription_year multiplier for Civilian/Professional plans
+  const requestedAmt = Number(String(input.amount || "").replace(/[^\d.]/g, ""));
+  if (requestedAmt > 0 && ALLOWED_PLAN_AMOUNTS.has(requestedAmt)) {
+    // Allow choosing valid server-defined plan tiers (e.g. 1/2/3 year or Network/Royalty)
+    if (!amount || amount === requestedAmt || [299, 598, 897, 1500, 2999, 5998, 8997].includes(requestedAmt)) {
+      amount = requestedAmt;
+    }
+  }
+
+  // 4. Fallback to kyc_members_ext_1 amount
+  if (!amount) {
+    try {
+      const ext = await db.prepare("SELECT amount FROM kyc_members_ext_1 WHERE member_id = ?").bind(member.id).first();
+      const extAmt = Number(ext?.amount || 0);
+      if (extAmt > 0 && ALLOWED_PLAN_AMOUNTS.has(extAmt)) {
+        amount = extAmt;
+      }
+    } catch {}
+  }
+
+  // 5. Final safe server default
+  if (!amount) {
+    amount = 299;
+  }
+
+  if (!planName) {
+    const mType = String(member.membership_type || "").toLowerCase();
+    if (mType.includes("commercial")) {
+      planName = amount >= 2999 ? "Commercial Profile Upgrade" : "Commercial Basic Membership";
+    } else if (mType.includes("professional")) {
+      planName = amount >= 2999 ? "Professional Royalty Membership" : "Professional Network Membership";
+    } else {
+      planName = amount >= 2999 ? "Civilian Royalty Membership" : "Civilian Network Membership";
+    }
+  }
+
+  return { amount, planName };
+}
+
+function serializeCashRequest(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    member_id: row.member_id,
+    memberId: row.member_id,
+    login_id: row.login_id || "",
+    loginId: row.login_id || "",
+    user_id: row.login_id || String(row.member_id || ""),
+    user_name: row.user_name || "Member",
+    userName: row.user_name || "Member",
+    email: row.email || "",
+    phone: row.phone || "",
+    membership_type: row.membership_type || "Member",
+    membershipType: row.membership_type || "Member",
+    plan_name: row.plan_name || "Membership",
+    planName: row.plan_name || "Membership",
+    payment_method: "cash",
+    paymentMethod: "cash",
+    payment_status: String(row.payment_status || "pending").toLowerCase(),
+    paymentStatus: String(row.payment_status || "pending").toLowerCase(),
+    amount: Number(row.amount || 0),
+    notes: row.notes || "",
+    verified_by: row.verified_by ?? null,
+    verifiedBy: row.verified_by ?? null,
+    verified_by_name: row.verified_by_name || null,
+    verifiedByName: row.verified_by_name || null,
+    verified_at: row.verified_at || null,
+    verifiedAt: row.verified_at || null,
+    admin_remarks: row.admin_remarks || null,
+    adminRemarks: row.admin_remarks || null,
+    created_at: row.created_at || null,
+    createdAt: row.created_at || null,
+    updated_at: row.updated_at || null,
+    updatedAt: row.updated_at || null,
+  };
+}
+
+async function handleSubmitCashPayment(request, db, cors) {
+  await ensureCashPaymentSchema(db);
+  const member = await getCurrentMember(request, db);
+  if (!member) {
+    return json({
+      success: false,
+      statusCode: 401,
+      message: "Authentication required. Please login to submit a cash payment request.",
+    }, 401, cors);
+  }
+
+  const input = await parseRequestBody(request);
+  const notes = String(input.notes || input.remarks || "").trim().slice(0, 500);
+
+  // Prevent duplicate submission if payment already approved
+  if (String(member.payment_status || "").toLowerCase() === "approved") {
+    return json({
+      success: false,
+      statusCode: 409,
+      code: "ALREADY_APPROVED",
+      message: "Your payment is already approved. Duplicate payment submission is not allowed.",
+    }, 409, cors);
+  }
+
+  // Prevent duplicate pending cash payment request for this user
+  const existingPending = await db.prepare(`
+    SELECT * FROM cash_payment_requests
+    WHERE member_id = ? AND payment_status = 'pending'
+    ORDER BY id DESC LIMIT 1
+  `).bind(member.id).first();
+
+  if (existingPending) {
+    return json({
+      success: false,
+      statusCode: 409,
+      code: "DUPLICATE_PENDING_REQUEST",
+      message: "You already have a pending cash payment request awaiting admin verification.",
+      data: serializeCashRequest(existingPending),
+    }, 409, cors);
+  }
+
+  // Server-side validated amount (never trust arbitrary frontend amount)
+  const { amount, planName } = await resolveServerCashAmount(db, member, input);
+  const userName = [member.first_name, member.last_name].filter(Boolean).join(" ").trim() || member.name || "Member";
+
+  const insertRes = await db.prepare(`
+    INSERT INTO cash_payment_requests (
+      member_id, login_id, user_name, membership_type, plan_name,
+      payment_method, payment_status, amount, notes,
+      verified_by, verified_by_name, verified_at, admin_remarks,
+      created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, 'cash', 'pending', ?, ?, NULL, NULL, NULL, NULL, datetime('now'), datetime('now'))
+  `).bind(
+    member.id,
+    member.login_id || "",
+    userName,
+    member.membership_type || "Civilian Member",
+    planName,
+    amount,
+    notes || null
+  ).run();
+
+  const requestId = insertRes?.meta?.last_row_id || null;
+
+  // Keep member payment status as pending (never auto-approve cash!)
+  await db.prepare(`
+    UPDATE kyc_members
+    SET payment_status = 'pending',
+        updated_at = datetime('now')
+    WHERE id = ?
+  `).bind(member.id).run();
+
+  // Sync payment_method in kyc_members_ext_1 without overwriting proofs
+  try {
+    await db.prepare(`
+      INSERT INTO kyc_members_ext_1 (member_id, payment_method, transaction_id, subscription_year, amount)
+      VALUES (?, 'cash', ?, ?, ?)
+      ON CONFLICT(member_id) DO UPDATE SET
+        payment_method = 'cash',
+        amount = excluded.amount
+    `).bind(
+      member.id,
+      `CASH-${requestId || Date.now()}`,
+      String(input.subscription_year || input.subscriptionYear || new Date().getFullYear()),
+      amount
+    ).run();
+  } catch (err) {
+    console.warn("cash ext_1 sync warning:", err?.message || err);
+  }
+
+  // Sync commercial_payments for commercial members so dashboard stays consistent
+  if (String(member.membership_type || "").toLowerCase().includes("commercial") && member.login_id) {
+    try {
+      await db.prepare(`
+        INSERT INTO commercial_payments (
+          login_id, plan_id, plan_name, amount, payment_method, transaction_id, payment_status, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, 'cash', ?, 'pending', datetime('now'), datetime('now'))
+      `).bind(
+        member.login_id,
+        String(input.plan_id || input.planId || (amount >= 2999 ? "profile_upgrade" : "basic")),
+        planName,
+        amount,
+        `CASH-${requestId || Date.now()}`
+      ).run();
+    } catch (err) {
+      console.warn("commercial cash sync warning:", err?.message || err);
+    }
+  }
+
+  await logPaymentAudit(db, {
+    request_id: requestId,
+    member_id: member.id,
+    login_id: member.login_id || "",
+    action: "SUBMIT_CASH_REQUEST",
+    old_status: member.payment_status || "unpaid",
+    new_status: "pending",
+    payment_method: "cash",
+    amount,
+    remarks: notes || "Cash payment request submitted by member.",
+  });
+
+  const createdRow = requestId
+    ? await db.prepare("SELECT * FROM cash_payment_requests WHERE id = ?").bind(requestId).first()
+    : await db.prepare("SELECT * FROM cash_payment_requests WHERE member_id = ? ORDER BY id DESC LIMIT 1").bind(member.id).first();
+
+  return json({
+    success: true,
+    statusCode: 201,
+    message: "Your cash payment request has been submitted successfully. Your payment will be verified by the INMBA admin.",
+    data: serializeCashRequest(createdRow),
+  }, 201, cors);
+}
+
+async function handleGetCashPaymentStatus(request, db, cors) {
+  await ensureCashPaymentSchema(db);
+  const member = await getCurrentMember(request, db);
+  if (!member) {
+    return json({
+      success: false,
+      statusCode: 401,
+      message: "Authentication required.",
+    }, 401, cors);
+  }
+
+  const rowsRes = await db.prepare(`
+    SELECT * FROM cash_payment_requests
+    WHERE member_id = ?
+    ORDER BY id DESC
+    LIMIT 10
+  `).bind(member.id).all();
+
+  const rows = rowsRes?.results || [];
+  const latest = rows[0] ? serializeCashRequest(rows[0]) : null;
+
+  return json({
+    success: true,
+    statusCode: 200,
+    message: latest ? "Cash payment status loaded." : "No cash payment request found.",
+    data: {
+      hasRequest: Boolean(latest),
+      latest,
+      requests: rows.map(serializeCashRequest),
+    },
+  }, 200, cors);
+}
+
+async function handleAdminListCashPayments(request, db, cors) {
+  await ensureCashPaymentSchema(db);
+  const currentAdmin = await getCurrentAdmin(request, db);
+  if (!currentAdmin) {
+    return json({
+      success: false,
+      statusCode: 401,
+      message: "Unauthorized. Admin authentication required.",
+    }, 401, cors);
+  }
+
+  const url = new URL(request.url);
+  const statusFilter = String(url.searchParams.get("status") || "all").trim().toLowerCase();
+
+  let query = `
+    SELECT c.*, k.email AS email, k.phone AS phone, k.first_name, k.last_name, k.payment_status AS member_payment_status
+    FROM cash_payment_requests c
+    LEFT JOIN kyc_members k ON k.id = c.member_id
+  `;
+  const params = [];
+  if (["pending", "approved", "rejected"].includes(statusFilter)) {
+    query += " WHERE c.payment_status = ?";
+    params.push(statusFilter);
+  }
+  query += " ORDER BY CASE c.payment_status WHEN 'pending' THEN 0 WHEN 'rejected' THEN 1 ELSE 2 END, c.id DESC";
+
+  const stmt = params.length > 0 ? db.prepare(query).bind(...params) : db.prepare(query);
+  const rowsRes = await stmt.all();
+  const requests = (rowsRes?.results || []).map(serializeCashRequest);
+
+  const countsRes = await db.prepare(`
+    SELECT
+      COUNT(*) AS total,
+      SUM(CASE WHEN payment_status = 'pending' THEN 1 ELSE 0 END) AS pending,
+      SUM(CASE WHEN payment_status = 'approved' THEN 1 ELSE 0 END) AS approved,
+      SUM(CASE WHEN payment_status = 'rejected' THEN 1 ELSE 0 END) AS rejected
+    FROM cash_payment_requests
+  `).first();
+
+  return json({
+    success: true,
+    statusCode: 200,
+    data: {
+      requests,
+      summary: {
+        total: Number(countsRes?.total || 0),
+        pending: Number(countsRes?.pending || 0),
+        approved: Number(countsRes?.approved || 0),
+        rejected: Number(countsRes?.rejected || 0),
+      },
+    },
+  }, 200, cors);
+}
+
+async function handleAdminGetCashPaymentDetails(request, db, cors, requestId) {
+  await ensureCashPaymentSchema(db);
+  const currentAdmin = await getCurrentAdmin(request, db);
+  if (!currentAdmin) {
+    return json({
+      success: false,
+      statusCode: 401,
+      message: "Unauthorized. Admin authentication required.",
+    }, 401, cors);
+  }
+
+  const row = await db.prepare(`
+    SELECT c.*, k.email AS email, k.phone AS phone, k.payment_status AS member_payment_status
+    FROM cash_payment_requests c
+    LEFT JOIN kyc_members k ON k.id = c.member_id
+    WHERE c.id = ?
+  `).bind(Number(requestId)).first();
+
+  if (!row) {
+    return json({
+      success: false,
+      statusCode: 404,
+      message: "Cash payment request not found.",
+    }, 404, cors);
+  }
+
+  const logsRes = await db.prepare(`
+    SELECT * FROM payment_audit_logs
+    WHERE request_id = ?
+    ORDER BY id DESC
+  `).bind(Number(requestId)).all();
+
+  return json({
+    success: true,
+    statusCode: 200,
+    data: {
+      request: serializeCashRequest(row),
+      auditLogs: logsRes?.results || [],
+    },
+  }, 200, cors);
+}
+
+async function handleAdminApproveCashPayment(request, db, cors, requestId) {
+  await ensureCashPaymentSchema(db);
+  const currentAdmin = await getCurrentAdmin(request, db);
+  if (!currentAdmin) {
+    return json({
+      success: false,
+      statusCode: 401,
+      message: "Unauthorized. Admin authentication required.",
+    }, 401, cors);
+  }
+
+  const input = await parseRequestBody(request);
+  const remarks = String(input.admin_remarks || input.adminRemarks || input.remarks || "").trim().slice(0, 500);
+
+  const row = await db.prepare("SELECT * FROM cash_payment_requests WHERE id = ?").bind(Number(requestId)).first();
+  if (!row) {
+    return json({
+      success: false,
+      statusCode: 404,
+      message: "Cash payment request not found.",
+    }, 404, cors);
+  }
+
+  if (String(row.payment_method || "").toLowerCase() !== "cash") {
+    return json({
+      success: false,
+      statusCode: 400,
+      message: "Only cash payment requests can be verified here.",
+    }, 400, cors);
+  }
+
+  if (String(row.payment_status || "").toLowerCase() !== "pending") {
+    return json({
+      success: false,
+      statusCode: 409,
+      code: "ALREADY_PROCESSED",
+      message: `This cash payment request is already ${row.payment_status}. Duplicate approval is not allowed.`,
+    }, 409, cors);
+  }
+
+  await db.prepare(`
+    UPDATE cash_payment_requests
+    SET payment_status = 'approved',
+        verified_by = ?,
+        verified_by_name = ?,
+        verified_at = datetime('now'),
+        admin_remarks = ?,
+        updated_at = datetime('now')
+    WHERE id = ? AND payment_status = 'pending'
+  `).bind(currentAdmin.id, currentAdmin.username || currentAdmin.email || "Admin", remarks || "Cash payment verified and approved by admin.", Number(requestId)).run();
+
+  // Activate user's payment status
+  await db.prepare(`
+    UPDATE kyc_members
+    SET payment_status = 'approved',
+        updated_at = datetime('now')
+    WHERE id = ?
+  `).bind(row.member_id).run();
+
+  // Sync commercial_payments ONLY for cash records (never overwrite Razorpay records)
+  if (row.login_id) {
+    try {
+      await db.prepare(`
+        UPDATE commercial_payments
+        SET payment_status = 'approved',
+            updated_at = datetime('now')
+        WHERE login_id = ? AND LOWER(payment_method) = 'cash' AND payment_status = 'pending'
+      `).bind(row.login_id).run();
+    } catch {}
+  }
+
+  await logPaymentAudit(db, {
+    request_id: Number(requestId),
+    member_id: row.member_id,
+    login_id: row.login_id || "",
+    action: "APPROVE_CASH_PAYMENT",
+    old_status: "pending",
+    new_status: "approved",
+    payment_method: "cash",
+    amount: row.amount,
+    admin_id: currentAdmin.id,
+    admin_username: currentAdmin.username || currentAdmin.email || "Admin",
+    remarks: remarks || "Approved by admin.",
+  });
+
+  const updated = await db.prepare("SELECT * FROM cash_payment_requests WHERE id = ?").bind(Number(requestId)).first();
+  return json({
+    success: true,
+    statusCode: 200,
+    message: "Cash payment approved successfully.",
+    data: serializeCashRequest(updated),
+  }, 200, cors);
+}
+
+async function handleAdminRejectCashPayment(request, db, cors, requestId) {
+  await ensureCashPaymentSchema(db);
+  const currentAdmin = await getCurrentAdmin(request, db);
+  if (!currentAdmin) {
+    return json({
+      success: false,
+      statusCode: 401,
+      message: "Unauthorized. Admin authentication required.",
+    }, 401, cors);
+  }
+
+  const input = await parseRequestBody(request);
+  const remarks = String(input.admin_remarks || input.adminRemarks || input.remarks || input.reason || "").trim().slice(0, 500);
+  if (!remarks) {
+    return json({
+      success: false,
+      statusCode: 400,
+      message: "Rejection reason is required.",
+    }, 400, cors);
+  }
+
+  const row = await db.prepare("SELECT * FROM cash_payment_requests WHERE id = ?").bind(Number(requestId)).first();
+  if (!row) {
+    return json({
+      success: false,
+      statusCode: 404,
+      message: "Cash payment request not found.",
+    }, 404, cors);
+  }
+
+  if (String(row.payment_method || "").toLowerCase() !== "cash") {
+    return json({
+      success: false,
+      statusCode: 400,
+      message: "Only cash payment requests can be rejected here.",
+    }, 400, cors);
+  }
+
+  if (String(row.payment_status || "").toLowerCase() !== "pending") {
+    return json({
+      success: false,
+      statusCode: 409,
+      code: "ALREADY_PROCESSED",
+      message: `This cash payment request is already ${row.payment_status}. Duplicate rejection is not allowed.`,
+    }, 409, cors);
+  }
+
+  await db.prepare(`
+    UPDATE cash_payment_requests
+    SET payment_status = 'rejected',
+        verified_by = ?,
+        verified_by_name = ?,
+        verified_at = datetime('now'),
+        admin_remarks = ?,
+        updated_at = datetime('now')
+    WHERE id = ? AND payment_status = 'pending'
+  `).bind(currentAdmin.id, currentAdmin.username || currentAdmin.email || "Admin", remarks, Number(requestId)).run();
+
+  await db.prepare(`
+    UPDATE kyc_members
+    SET payment_status = 'rejected',
+        updated_at = datetime('now')
+    WHERE id = ?
+  `).bind(row.member_id).run();
+
+  if (row.login_id) {
+    try {
+      await db.prepare(`
+        UPDATE commercial_payments
+        SET payment_status = 'rejected',
+            updated_at = datetime('now')
+        WHERE login_id = ? AND LOWER(payment_method) = 'cash' AND payment_status = 'pending'
+      `).bind(row.login_id).run();
+    } catch {}
+  }
+
+  await logPaymentAudit(db, {
+    request_id: Number(requestId),
+    member_id: row.member_id,
+    login_id: row.login_id || "",
+    action: "REJECT_CASH_PAYMENT",
+    old_status: "pending",
+    new_status: "rejected",
+    payment_method: "cash",
+    amount: row.amount,
+    admin_id: currentAdmin.id,
+    admin_username: currentAdmin.username || currentAdmin.email || "Admin",
+    remarks,
+  });
+
+  const updated = await db.prepare("SELECT * FROM cash_payment_requests WHERE id = ?").bind(Number(requestId)).first();
+  return json({
+    success: true,
+    statusCode: 200,
+    message: "Cash payment rejected.",
+    data: serializeCashRequest(updated),
+  }, 200, cors);
+}
+
       // PAYMENT ROUTES
       // =========================================================
 
@@ -7116,6 +7760,29 @@ async function handleRazorpayGetKey(request, env, cors) {
       }
       if ((path === "/api/razorpay-key" || path === "/razorpay-key") && method === "GET") {
         return await handleRazorpayGetKey(request, env, cors);
+      }
+
+      // CASH PAYMENT ROUTES (with Admin Verification)
+      if ((path === "/api/payments/cash" || path === "/api/cash-payment" || path === "/cash-payment") && method === "POST") {
+        return await handleSubmitCashPayment(request, db, cors);
+      }
+      if ((path === "/api/payments/cash/status" || path === "/api/cash-payment/status" || path === "/cash-payment/status") && method === "GET") {
+        return await handleGetCashPaymentStatus(request, db, cors);
+      }
+      if ((path === "/api/admin/cash-payments" || path === "/admin/cash-payments") && method === "GET") {
+        return await handleAdminListCashPayments(request, db, cors);
+      }
+      const adminCashDetailMatch = path.match(/^\/(?:api\/)?admin\/cash-payments\/(\d+)$/);
+      if (adminCashDetailMatch && method === "GET") {
+        return await handleAdminGetCashPaymentDetails(request, db, cors, adminCashDetailMatch[1]);
+      }
+      const adminCashApproveMatch = path.match(/^\/(?:api\/)?admin\/cash-payments\/(\d+)\/approve$/);
+      if (adminCashApproveMatch && (method === "POST" || method === "PATCH")) {
+        return await handleAdminApproveCashPayment(request, db, cors, adminCashApproveMatch[1]);
+      }
+      const adminCashRejectMatch = path.match(/^\/(?:api\/)?admin\/cash-payments\/(\d+)\/reject$/);
+      if (adminCashRejectMatch && (method === "POST" || method === "PATCH")) {
+        return await handleAdminRejectCashPayment(request, db, cors, adminCashRejectMatch[1]);
       }
 
       if ((path === "/payment" || path === "/api/payment" || path === "/api/payment/status" || path === "/payment/status") && method === "GET") {

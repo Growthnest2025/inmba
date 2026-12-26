@@ -21,6 +21,7 @@ import {
 import {
   BACKEND_URL,
 } from "../../../api/api";
+import CashPaymentStatusBanner from "../../../components/CashPayment/CashPaymentStatusBanner";
 
 import {
   useAuth,
@@ -1588,6 +1589,7 @@ export default function Dashboard() {
   return (
     <main className="member-dashboard-page member-dashboard-theme-green">
       <div className="member-dashboard-container">
+        <CashPaymentStatusBanner />
         {/* =================================================
             HERO
         ================================================= */}

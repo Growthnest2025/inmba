@@ -1,0 +1,312 @@
+.cash-pay-card {
+  background: #ffffff;
+  border: 1.5px solid #d1e2cf;
+  border-radius: 16px;
+  padding: 22px;
+  margin-top: 16px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 16px rgba(15, 77, 15, 0.06);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.cash-pay-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid #e6f0e6;
+}
+
+.cash-pay-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cash-pay-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #eaf6ec;
+  color: #0f4d0f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.2rem;
+  flex-shrink: 0;
+}
+
+.cash-pay-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0f4d0f;
+}
+
+.cash-pay-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: #5b6b5d;
+}
+
+.cash-pay-amount-badge {
+  background: #0f4d0f;
+  color: #ffffff;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+
+.cash-pay-info-box {
+  background: #f6fbf6;
+  border: 1px solid #cfe3d0;
+  border-left: 4px solid #0f4d0f;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 0.88rem;
+  color: #1f3a22;
+  line-height: 1.5;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.cash-pay-info-box i {
+  color: #0f4d0f;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.cash-pay-notes-group {
+  margin-bottom: 14px;
+}
+
+.cash-pay-notes-group label {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #1f3a22;
+  margin-bottom: 6px;
+}
+
+.cash-pay-notes-group textarea {
+  width: 100%;
+  border: 1px solid #c9dacb;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.9rem;
+  font-family: inherit;
+  resize: vertical;
+  min-height: 68px;
+  box-sizing: border-box;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.cash-pay-notes-group textarea:focus {
+  border-color: #0f4d0f;
+}
+
+.cash-pay-confirm-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 16px;
+  font-size: 0.86rem;
+  color: #2c3e2e;
+  cursor: pointer;
+}
+
+.cash-pay-confirm-row input[type="checkbox"] {
+  margin-top: 3px;
+  accent-color: #0f4d0f;
+  flex-shrink: 0;
+}
+
+.cash-pay-submit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  background: linear-gradient(135deg, #0f4d0f 0%, #1a6d20 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  padding: 13px 20px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  box-shadow: 0 6px 16px rgba(15, 77, 15, 0.22);
+}
+
+.cash-pay-submit-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(15, 77, 15, 0.28);
+}
+
+.cash-pay-submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.cash-pay-status-panel {
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  border: 1px solid #d1d5db;
+  background: #f9fafb;
+}
+
+.cash-pay-status-panel.status-pending {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #78350f;
+}
+
+.cash-pay-status-panel.status-approved {
+  background: #f0fdf4;
+  border-color: #86efac;
+  color: #14532d;
+}
+
+.cash-pay-status-panel.status-rejected {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #7f1d1d;
+}
+
+.cash-pay-status-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.cash-pay-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.cash-pay-badge.pending {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+}
+
+.cash-pay-badge.approved {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #22c55e;
+}
+
+.cash-pay-badge.rejected {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #ef4444;
+}
+
+.cash-pay-status-msg {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.cash-pay-remarks {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(0, 0, 0, 0.14);
+  font-size: 0.84rem;
+}
+
+.cash-pay-refresh-btn {
+  background: transparent;
+  border: 1px solid currentColor;
+  color: inherit;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cash-pay-error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.86rem;
+  margin-bottom: 12px;
+}
+
+.cash-pay-success {
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  color: #166534;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.cash-pay-status-banner {
+  background: #ffffff;
+  border: 1px solid #dbe9de;
+  border-radius: 14px;
+  padding: 16px 18px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 14px rgba(15, 77, 15, 0.05);
+}
+
+.cash-pay-status-banner.pending {
+  border-left: 4px solid #f59e0b;
+  background: #fffdf5;
+}
+
+.cash-pay-status-banner.approved {
+  border-left: 4px solid #16a34a;
+  background: #f7fdf9;
+}
+
+.cash-pay-status-banner.rejected {
+  border-left: 4px solid #dc2626;
+  background: #fff8f8;
+}
+
+@media (max-width: 575px) {
+  .cash-pay-card {
+    padding: 16px;
+  }
+
+  .cash-pay-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
